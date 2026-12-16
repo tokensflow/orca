@@ -9,3 +9,8 @@
 :root[data-orca-minimal='true'] [data-sidebar-bots-resize-handle] {
   display: none;
 }
+
+/* Chat message timeline ticks on the transcript's right edge. */
+:root[data-orca-minimal='true'] [data-native-chat-rail] {
+  display: none;
+}
