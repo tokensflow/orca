@@ -23,6 +23,7 @@ import { useBotHomeRuleApplies } from '@/lib/bot-host-status'
 import { NativeChatSettingsButton } from '../../appearance/NativeChatSettingsButton'
 import type { NativeChatStructuredViewProps } from '../../native-chat-view-types'
 import type { NativeChatHandOff } from './use-native-chat-hand-off'
+import { useMinimalUiEnabled } from '@/minimal/minimal-store'
 
 const HEADER_STYLE: React.CSSProperties & Record<'--orca-pane-title-bg', string> = {
   '--orca-pane-title-bg': 'var(--chat-canvas)'
@@ -48,6 +49,8 @@ export function NativeChatPaneHeader({
   handOff?: NativeChatHeaderHandOff
 }): React.JSX.Element {
   const t = useTranslate()
+  // Minimal UI keeps only Split Right; hand-off stays in the tab menu, chat settings under Appearance.
+  const minimalUi = useMinimalUiEnabled()
   const actions = useStructuredChatPaneActions(tabId, worktreeId, groupId)
   const tabHostId = useAppStoreEntry(
     'unifiedTabsByWorktree',
@@ -104,7 +107,7 @@ export function NativeChatPaneHeader({
         <BotHomeBanner bot={bot} note={homeNote} opensPage={sharedHost === null} />
       ) : null}
       <div className="pane-title-actions ml-auto flex shrink-0 items-center gap-0">
-        {handOff && focused ? (
+        {handOff && focused && !minimalUi ? (
           <Tooltip>
             <TooltipTrigger asChild>
               <Button
@@ -173,7 +176,7 @@ export function NativeChatPaneHeader({
             </span>
           </TooltipContent>
         </Tooltip>
-        <NativeChatSettingsButton />
+        {minimalUi ? null : <NativeChatSettingsButton />}
       </div>
     </div>
   )

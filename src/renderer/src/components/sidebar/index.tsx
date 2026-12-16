@@ -46,8 +46,6 @@ import {
   sidebarSectionDragModifiers,
   useSidebarSectionDragSensors
 } from './SidebarSectionDragOverlay'
-import { PROJECTS_SECTION_GROUP_KEY } from '../../../../shared/sidebar-list/sections/group-keys'
-import { selectSidebarBotsShown } from './worktree-list/navigation/sidebar-keyboard-cycle-state'
 import { selectActivityInboxEnabled } from '@/lib/activity-center-enabled'
 import { WorktreeCardsIntroNotice } from './workspace-card/template/WorktreeCardsIntroNotice'
 import {
@@ -60,7 +58,7 @@ import { setWorkspaceListRegionPresent } from '@/components/app-rail/workspace-l
 import { SidebarModalHost } from './SidebarModalHost'
 import { isWorkspaceBoardAvailable } from '../../../../shared/settings/workspace-board-availability'
 import { appStoreActions } from '@/store/actions'
-import { useMinimalSidebarMode } from '@/minimal/minimal-store'
+import * as MinimalSidebar from '@/minimal/minimal-sidebar-slots'
 
 const MainSidebarBotsSection = lazyWithPreload(() =>
   import('@/components/bots/SidebarBotsSectionGate').then((module) => ({
@@ -203,15 +201,13 @@ function Sidebar({
   const projectsFirst = useAppStoreKey('sidebarProjectsFirst')
   const sidebarSectionDragSensors = useSidebarSectionDragSensors()
   // One reading with the workspace shortcut, which must know a Projects fold applies before Bots mounts.
-  // Minimal UI shows one axis at a time: Bots alone, or Projects alone (also when bots are off).
-  const minimalMode = useMinimalSidebarMode(setScoped)
-  const botsEnabledHere = useAppStore((s) => !setScoped && selectSidebarBotsShown(s))
-  const minimalBotsOnly = minimalMode === 'bot' && botsEnabledHere
-  const botsShown = botsEnabledHere && (!minimalMode || minimalBotsOnly)
-  // Projects folds only when Bots is shown, so turning bots off always brings the list back.
-  const projectsCollapsed = useAppStoreKey('collapsedGroups', (groups) =>
-    Boolean(!minimalMode && botsShown && groups.has(PROJECTS_SECTION_GROUP_KEY))
-  )
+  const {
+    mode: minimalMode,
+    content: minimalContent,
+    botsOnly,
+    botsShown,
+    projectsCollapsed
+  } = MinimalSidebar.useAxis(setScoped)
   const sidebarRef = React.useCallback(
     (node: HTMLDivElement | null) => {
       containerRef.current = node
@@ -225,7 +221,7 @@ function Sidebar({
     botsShown && (sidebarOpen || MainSidebarBotsSection.isLoaded()) ? (
       <SidebarBotsSplit
         key="bots"
-        projectsCollapsed={projectsCollapsed || minimalBotsOnly}
+        projectsCollapsed={projectsCollapsed || botsOnly}
         projectsFirst={projectsFirst}
       >
         <SidebarLoadingBoundary section="bots">
@@ -311,7 +307,7 @@ function Sidebar({
     </React.Fragment>
   )
   const ordered = projectsFirst ? [projectsSection, botsSection] : [botsSection, projectsSection]
-  const sections = minimalBotsOnly ? [botsSection] : ordered
+  const sections = MinimalSidebar.sections(minimalContent, botsSection, ordered)
 
   return (
     <TooltipProvider>
@@ -369,6 +365,7 @@ function Sidebar({
                   ) : (
                     <>
                       {/* The inbox lists only what needs you; workspace search stays with Workspaces. */}
+                      {minimalMode ? <MinimalSidebar.AxisSwitcher /> : null}
                       {activityInbox && sidebarBody === 'agents' ? null : (
                         <SidebarNav projectScoped={false} />
                       )}
@@ -383,7 +380,7 @@ function Sidebar({
               {setScoped ? null : (
                 <div className="relative mt-auto shrink-0">
                   <LazySetupScriptPromptCard />
-                  {minimalMode ? null : <SidebarUpdatePillGate />}
+                  {minimalMode ? <MinimalSidebar.Footer /> : <SidebarUpdatePillGate />}
 
                   <SidebarToolbar
                     workspaceBoardAvailable={workspaceBoardAvailable}

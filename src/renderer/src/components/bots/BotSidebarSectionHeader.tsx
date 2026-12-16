@@ -10,6 +10,7 @@ import { BotsCollapseAllButton } from './BotsCollapseAllButton'
 import { BotSidebarHeaderTools } from './BotSidebarHeaderTools'
 import { BotSidebarNewMenu } from './BotSidebarNewMenu'
 import type { useBotCollapseAll } from './use-bot-collapse-all'
+import { useMinimalUiEnabled } from '@/minimal/minimal-store'
 
 export function BotSidebarSectionHeader({
   windowScoped,
@@ -59,6 +60,8 @@ export function BotSidebarSectionHeader({
   onNewGroup: () => void
 }): React.JSX.Element {
   const t = useTranslate()
+  // Minimal UI lists Bots alone, so folding it would leave an empty sidebar.
+  const minimalUi = useMinimalUiEnabled()
   return (
     <SidebarSectionHeader
       title={t('bots.section.title', 'Bots')}
@@ -79,7 +82,8 @@ export function BotSidebarSectionHeader({
           }
         ),
         tooltip: collapseLabel,
-        onToggle: toggleBots
+        onToggle: toggleBots,
+        disabled: minimalUi
       }}
       titleAccessory={
         !collapsed && collapseAll && !searchOpen ? (
