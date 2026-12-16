@@ -1,0 +1,11 @@
+/* Minimal UI (thin fork): pure subtraction. Hide-only rules; no color, contrast or font overrides. */
+
+/* Sidebar onboarding checklist entry (setup guide progress row). */
+:root[data-orca-minimal='true'] div:has(> [data-contextual-tour-target='setup-guide-entry']) {
+  display: none;
+}
+
+/* Bots/Projects drag seam: the minimal sidebar shows one axis at a time. */
+:root[data-orca-minimal='true'] [data-sidebar-bots-resize-handle] {
+  display: none;
+}
