@@ -42,6 +42,7 @@ import { WorkspaceDialogLoading } from './root-surfaces/WorkspaceDialogLoading'
 import { useWorkspaceDialogPreloads } from './root-surfaces/use-workspace-dialog-preloads'
 import { AiVaultSessionHistoryDialog } from '../components/right-sidebar/ai-vault/session-list/agent-session-history-dialog-preload'
 import { usePrefetchAvatarCapability } from '../components/bots/avatar-generation-capability-store'
+import { useMinimalUiEnabled } from '@/minimal/minimal-store'
 import { useLocalAgentCliUpdateCheck } from '../components/agent-cli-update/use-local-agent-cli-update-check'
 import * as surfaceSettings from './root-surfaces/app-root-surface-settings'
 import type { FloatingWorkspacePanelState } from '../components/floating-terminal/workspace/use-floating-workspace-panel'
@@ -90,6 +91,7 @@ export const AppRootSurfaces = memo(function AppRootSurfaces({
   usePrefetchAvatarCapability()
   useLocalAgentCliUpdateCheck()
   const activeView = useAppStoreKey('activeView')
+  const minimalUi = useMinimalUiEnabled()
   const activeModal = useAppStoreKey('activeModal')
   // Subscribe only to consumed settings so unrelated preferences cannot rerender every overlay.
   const shouldMountDictation = useAppStore(
@@ -133,7 +135,7 @@ export const AppRootSurfaces = memo(function AppRootSurfaces({
           </OverlayBoundary>
         </Suspense>
       ) : null}
-      {statusBarVisible && supportsStatusBar ? (
+      {statusBarVisible && supportsStatusBar && !minimalUi ? (
         <Suspense fallback={<div className="h-6 min-h-[24px] shrink-0 bg-shell-frame" />}>
           <OverlayBoundary
             boundaryId="overlay.status-bar"
@@ -220,7 +222,7 @@ export const AppRootSurfaces = memo(function AppRootSurfaces({
             <QuickOpen />
           </ModalBoundary>
         ) : null}
-        {mountedLazyModalIds.has('setup-guide') ? (
+        {mountedLazyModalIds.has('setup-guide') && !minimalUi ? (
           <ModalBoundary boundaryId="modal.setup-guide" resetKey={activeModal === 'setup-guide'}>
             <SetupGuideModal />
           </ModalBoundary>
@@ -230,7 +232,7 @@ export const AppRootSurfaces = memo(function AppRootSurfaces({
             <FeatureWallModal />
           </ModalBoundary>
         ) : null}
-        {mountedLazyModalIds.has('feature-tips') ? (
+        {mountedLazyModalIds.has('feature-tips') && !minimalUi ? (
           <ModalBoundary boundaryId="modal.feature-tips" resetKey={activeModal === 'feature-tips'}>
             <FeatureTipsModal />
           </ModalBoundary>
@@ -251,13 +253,13 @@ export const AppRootSurfaces = memo(function AppRootSurfaces({
           <SetupGuideTelemetryObserver />
         </Suspense>
       )}
-      {activeContextualTourId !== null && (
+      {activeContextualTourId !== null && !minimalUi && (
         <Suspense fallback={null}>
           <ContextualTourOverlay />
         </Suspense>
       )}
       {/* Wait for UI hydration so default visibility cannot flash a saved-hidden pet. */}
-      {shouldRenderPetOverlay({ persistedUIReady, petEnabled, petVisible }) ? (
+      {shouldRenderPetOverlay({ persistedUIReady, petEnabled, petVisible }) && !minimalUi ? (
         <Suspense fallback={null}>
           <OverlayBoundary boundaryId="overlay.pet" resetKey={petVisible}>
             <PetSurface />
@@ -281,7 +283,7 @@ export const AppRootSurfaces = memo(function AppRootSurfaces({
         </LazyBackgroundService>
         <McpStaleTerminalsStartupOffer />
       </OverlayBoundary>
-      {isSecondaryAppWindow() ? (
+      {minimalUi ? null : isSecondaryAppWindow() ? (
         <SecondaryStarNagRunObserver />
       ) : (
         <StarNagAgentValueMomentObserver />
@@ -344,7 +346,7 @@ export const AppRootSurfaces = memo(function AppRootSurfaces({
       >
         <CrashReportDialog />
       </ModalBoundary>
-      {onboardingGate.onboarding && onboardingGate.shouldRender
+      {onboardingGate.onboarding && onboardingGate.shouldRender && !minimalUi
         ? createPortal(
             <Suspense fallback={null}>
               <RecoverableRenderErrorBoundary

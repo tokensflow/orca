@@ -56,6 +56,7 @@ import { SidebarModalHost } from './SidebarModalHost'
 import { isWorkspaceBoardAvailable } from '../../../../shared/settings/workspace-board-availability'
 import { appStoreActions } from '@/store/actions'
 import { sidebarSectionOrder } from '../../../../shared/sidebar-section-order'
+import { useMinimalSidebarMode } from '@/minimal/minimal-store'
 
 type SidebarProps = {
   worktreeScrollOffsetRef: React.MutableRefObject<number>
@@ -150,16 +151,20 @@ function Sidebar({
   const sidebarProjectsFirst = useAppStoreKey('sidebarProjectsFirst')
   const sidebarThreadsPosition = useAppStoreKey('sidebarThreadsPosition')
   const sectionOrder = sidebarSectionOrder({ sidebarProjectsFirst, sidebarThreadsPosition })
+  // Minimal UI shows one axis at a time: Bots alone, or Projects alone (also when bots are off).
+  const minimalMode = useMinimalSidebarMode(setScoped)
   const botsEnabled = useAppStoreFields(['settings', 'orcaProfileAuthStatus'], selectBotsEnabled)
   const sectionsVisible = sidebarSectionVisibility(settings, botsEnabled)
+  const minimalBotsOnly = minimalMode === 'bot' && sectionsVisible.bots
   const mainList = !setScoped && sidebarBody !== 'agents'
-  const botsShown = mainList && sectionsVisible.bots
-  const threadsEnabled = !setScoped && sectionsVisible.threads
-  const threadsShown = mainList && sectionsVisible.threads
+  const botsShown = mainList && sectionsVisible.bots && (!minimalMode || minimalBotsOnly)
+  const threadsEnabled = !setScoped && !minimalBotsOnly && sectionsVisible.threads
+  const threadsShown = mainList && !minimalBotsOnly && sectionsVisible.threads
   const projectsHidden = mainList && !sectionsVisible.projects
   const projectsCollapsed = useAppStoreKey(
     'collapsedGroups',
-    (groups) => projectsHidden || (botsShown && groups.has(PROJECTS_SECTION_GROUP_KEY))
+    (groups) =>
+      projectsHidden || (!minimalMode && botsShown && groups.has(PROJECTS_SECTION_GROUP_KEY))
   )
   const botsOnly = projectsHidden && !threadsShown
   const sidebarRef = React.useCallback(
@@ -175,7 +180,7 @@ function Sidebar({
     botsShown && (sidebarOpen || MainSidebarBotsSection.isLoaded()) ? (
       <SidebarBotsSplit
         key="bots"
-        projectsCollapsed={projectsCollapsed}
+        projectsCollapsed={projectsCollapsed || minimalBotsOnly}
         projectsHidden={projectsHidden}
         standalone={botsOnly}
         projectsFirst={sidebarProjectsFirst}
@@ -274,7 +279,7 @@ function Sidebar({
   )
   const sections = {
     bots: botsSection,
-    projects: projectsSection,
+    projects: minimalBotsOnly ? null : projectsSection,
     threads: threadsEnabled && (
       <ThreadsSection
         key="threads"
@@ -372,7 +377,7 @@ function Sidebar({
               {!rowsMounted || setScoped ? null : (
                 <div className="relative mt-auto shrink-0">
                   <LazySetupScriptPromptCard />
-                  <SidebarUpdatePillGate />
+                  {minimalMode ? null : <SidebarUpdatePillGate />}
 
                   <SidebarToolbar
                     workspaceBoardAvailable={workspaceBoardAvailable}

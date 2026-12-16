@@ -10,6 +10,8 @@ import { RightSidebar } from '@/components/right-sidebar/right-sidebar-preload'
 import { withTerminalWebglPrime } from '@/lib/pane-manager/terminal-rendering/terminal-webgl-chunk-prime'
 import Sidebar from '../components/sidebar/index'
 import { AppRail } from '../components/app-rail/AppRail'
+import { MinimalAppRail } from '@/minimal/MinimalAppRail'
+import { useMinimalUiEnabled } from '@/minimal/minimal-store'
 import { RecoverableRenderErrorBoundary } from '../components/error-boundaries/RecoverableRenderErrorBoundary'
 import { FloatingTerminalToggleButton } from '../components/floating-terminal/trigger/FloatingTerminalToggleButton'
 import { TerminalWorkbenchContainer } from '../components/terminal/workbench/TerminalWorkbenchContainer'
@@ -144,6 +146,7 @@ export function AppWorkspaceShell(props: {
 }): React.JSX.Element {
   const t = useTranslate()
   const { layout, floatingWorkspace } = props
+  const minimalUi = useMinimalUiEnabled()
   const titlebarLeftControls = <TitlebarLeftControls layout={layout} />
   const pageColumnRef = useRef<HTMLDivElement | null>(null)
   useRailPageFocusRecovery(pageColumnRef)
@@ -230,7 +233,13 @@ export function AppWorkspaceShell(props: {
             <AppShellLeftColumn
               layout={layout}
               titlebarLeftControls={titlebarLeftControls}
-              rail={<AppRail listVisible={leftListOpen} style={layout.leftSidebarStyle} />}
+              rail={
+                minimalUi ? (
+                  <MinimalAppRail listVisible={leftListOpen} style={layout.leftSidebarStyle} />
+                ) : (
+                  <AppRail listVisible={leftListOpen} style={layout.leftSidebarStyle} />
+                )
+              }
               list={<WorktreeSidebar layout={layout} scrollRefs={sidebarScrollRefs} />}
             />
             {/* Keeps the card's frame-colored shadow off the sidebar (main.css). */}

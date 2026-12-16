@@ -33,6 +33,8 @@ import {
   type SettingsSidebarPage,
   type SettingsSidebarPageGroup
 } from './SettingsSidebarPageNav'
+import { useMinimalSettingsGroups } from '@/minimal/minimal-settings-nav'
+import { MINIMAL_CORE_SETTINGS_GROUP_ID } from '@/minimal/minimal-config'
 
 export type { SettingsSidebarPage, SettingsSidebarPageGroup } from './SettingsSidebarPageNav'
 
@@ -175,6 +177,7 @@ export function SettingsSidebar({
     setSelectedResultKey(results[nextIndex].key)
   }
   const leftSidebarStyle = useMemo(() => resolveLeftSidebarStyleVariables(settings), [settings])
+  const minimalNav = useMinimalSettingsGroups(pageGroups, activeSectionId)
   // Hiding the app-sidebar prompt must not remove Settings’ stable checklist entry.
   const showSetupGuide =
     setupGuideProgress?.ready && setupGuideProgress.doneCount < setupGuideProgress.total
@@ -288,9 +291,14 @@ export function SettingsSidebar({
           )}
         >
           <div className="space-y-5 ps-3 pe-[max(0px,calc(0.75rem_-_100cqi_+_100%))]">
-            <SettingsSidebarPageGroups groups={pageGroups} {...pageNav} />
+            {minimalNav.groups.map((group) => (
+              <div key={group.id} className="space-y-1">
+                <SettingsSidebarPageGroups groups={[group]} {...pageNav} />
+                {group.id === MINIMAL_CORE_SETTINGS_GROUP_ID ? minimalNav.moreToggle : null}
+              </div>
+            ))}
 
-            <div className="space-y-1">
+            <div className={cn('space-y-1', !minimalNav.moreOpen && 'hidden')}>
               <p className="px-3 text-xs font-medium text-worktree-sidebar-foreground/65">
                 {t('auto.components.settings.SettingsSidebar.5c9669ff9c', 'Projects')}
               </p>
@@ -327,7 +335,7 @@ export function SettingsSidebar({
           ))}
           count={repoSections.length}
           activeSectionId={activeSectionId}
-          progress={showSetupGuide ? setupGuideProgress : null}
+          progress={showSetupGuide && !minimalNav.enabled ? setupGuideProgress : null}
           onSelect={onSelectSection}
           onPreload={onPreloadSection}
           navItemClassName={navItemClassName}
