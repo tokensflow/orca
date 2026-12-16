@@ -1,16 +1,19 @@
 import { create } from 'zustand'
-import { isMainWindow } from '@/lib/workspace/ownership/window-ownership-client'
 import {
   DEFAULT_MINIMAL_SIDEBAR_MODE,
   MINIMAL_SIDEBAR_MODE_STORAGE_KEY,
   MINIMAL_UI_ENABLED_STORAGE_KEY,
+  minimalCopy,
   type MinimalSidebarMode
 } from './minimal-config'
+import { useIntlLocale } from '@/i18n/use-translate'
 import './minimal.css'
 
 type MinimalUiState = {
   minimalUiEnabled: boolean
   sidebarMode: MinimalSidebarMode
+  /** The workspace last active on each axis, so switching axis brings its world back. Session only. */
+  lastActiveByMode: Partial<Record<MinimalSidebarMode, string>>
 }
 
 function readStorage(key: string): string | null {
@@ -50,7 +53,8 @@ function syncDocumentFlag(enabled: boolean): void {
 
 const useMinimalUiStore = create<MinimalUiState>(() => ({
   minimalUiEnabled: typeof window === 'undefined' ? DEFAULT_ENABLED : readEnabled(),
-  sidebarMode: typeof window === 'undefined' ? DEFAULT_MINIMAL_SIDEBAR_MODE : readSidebarMode()
+  sidebarMode: typeof window === 'undefined' ? DEFAULT_MINIMAL_SIDEBAR_MODE : readSidebarMode(),
+  lastActiveByMode: {}
 }))
 
 syncDocumentFlag(useMinimalUiStore.getState().minimalUiEnabled)
@@ -77,11 +81,6 @@ export function useMinimalUiEnabled(): boolean {
   return useMinimalUiStore((s) => s.minimalUiEnabled)
 }
 
-/** The minimal rail replaces the upstream rail only in the main window, as the upstream rail does. */
-export function useMinimalRailShown(): boolean {
-  return useMinimalUiEnabled() && isMainWindow()
-}
-
 export function setMinimalUiEnabled(enabled: boolean): void {
   writeStorage(MINIMAL_UI_ENABLED_STORAGE_KEY, String(enabled))
   useMinimalUiStore.setState({ minimalUiEnabled: enabled })
@@ -100,4 +99,25 @@ export function readMinimalSidebarMode(): MinimalSidebarMode {
 export function setMinimalSidebarMode(sidebarMode: MinimalSidebarMode): void {
   writeStorage(MINIMAL_SIDEBAR_MODE_STORAGE_KEY, sidebarMode)
   useMinimalUiStore.setState({ sidebarMode })
+}
+
+export function rememberMinimalActiveWorkspace(
+  mode: MinimalSidebarMode,
+  workspaceId: string
+): void {
+  const { lastActiveByMode } = useMinimalUiStore.getState()
+  if (lastActiveByMode[mode] !== workspaceId) {
+    useMinimalUiStore.setState({ lastActiveByMode: { ...lastActiveByMode, [mode]: workspaceId } })
+  }
+}
+
+export function readMinimalLastActive(mode: MinimalSidebarMode): string | undefined {
+  return useMinimalUiStore.getState().lastActiveByMode[mode]
+}
+
+/** The titlebar brand suffix that tells this build from official Orca; null when minimal mode is off. */
+export function useMinimalBrandSuffix(): string | null {
+  const enabled = useMinimalUiEnabled()
+  const locale = useIntlLocale()
+  return enabled ? minimalCopy(locale, 'brandSuffix') : null
 }

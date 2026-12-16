@@ -16,7 +16,7 @@ import {
 } from '@/lib/workspace/ownership/window-ownership-client'
 import { useWorkspaceSidebarResize } from './chrome/use-workspace-sidebar-resize'
 import { LazySetupScriptPromptCard } from './setup-script-prompts/LazySetupScriptPromptCard'
-import { SidebarUpdatePillGate } from './updates/SidebarUpdatePillGate'
+import * as MinimalSidebar from '@/minimal/minimal-sidebar-slots'
 import { WorktreeListGate } from './worktree-list/listing/WorktreeListGate'
 import WslMovedProjectsSection from '../wsl-move/WslMovedProjectsSection'
 import HiddenProjectsSection from './hidden-projects/HiddenProjectsSection'
@@ -56,7 +56,6 @@ import { SidebarModalHost } from './SidebarModalHost'
 import { isWorkspaceBoardAvailable } from '../../../../shared/settings/workspace-board-availability'
 import { appStoreActions } from '@/store/actions'
 import { sidebarSectionOrder } from '../../../../shared/sidebar-section-order'
-import { useMinimalSidebarMode } from '@/minimal/minimal-store'
 
 type SidebarProps = {
   worktreeScrollOffsetRef: React.MutableRefObject<number>
@@ -151,20 +150,16 @@ function Sidebar({
   const sidebarProjectsFirst = useAppStoreKey('sidebarProjectsFirst')
   const sidebarThreadsPosition = useAppStoreKey('sidebarThreadsPosition')
   const sectionOrder = sidebarSectionOrder({ sidebarProjectsFirst, sidebarThreadsPosition })
-  // Minimal UI shows one axis at a time: Bots alone, or Projects alone (also when bots are off).
-  const minimalMode = useMinimalSidebarMode(setScoped)
   const botsEnabled = useAppStoreFields(['settings', 'orcaProfileAuthStatus'], selectBotsEnabled)
   const sectionsVisible = sidebarSectionVisibility(settings, botsEnabled)
-  const minimalBotsOnly = minimalMode === 'bot' && sectionsVisible.bots
   const mainList = !setScoped && sidebarBody !== 'agents'
-  const botsShown = mainList && sectionsVisible.bots && (!minimalMode || minimalBotsOnly)
-  const threadsEnabled = !setScoped && !minimalBotsOnly && sectionsVisible.threads
-  const threadsShown = mainList && !minimalBotsOnly && sectionsVisible.threads
-  const projectsHidden = mainList && !sectionsVisible.projects
+  const minimal = MinimalSidebar.useAxis(setScoped, mainList, sectionsVisible)
+  const { botsShown, projectsHidden } = minimal
+  const threadsEnabled = !setScoped && sectionsVisible.threads
+  const threadsShown = mainList && sectionsVisible.threads
   const projectsCollapsed = useAppStoreKey(
     'collapsedGroups',
-    (groups) =>
-      projectsHidden || (!minimalMode && botsShown && groups.has(PROJECTS_SECTION_GROUP_KEY))
+    (groups) => projectsHidden || (botsShown && groups.has(PROJECTS_SECTION_GROUP_KEY))
   )
   const botsOnly = projectsHidden && !threadsShown
   const sidebarRef = React.useCallback(
@@ -180,7 +175,7 @@ function Sidebar({
     botsShown && (sidebarOpen || MainSidebarBotsSection.isLoaded()) ? (
       <SidebarBotsSplit
         key="bots"
-        projectsCollapsed={projectsCollapsed || minimalBotsOnly}
+        projectsCollapsed={projectsCollapsed}
         projectsHidden={projectsHidden}
         standalone={botsOnly}
         projectsFirst={sidebarProjectsFirst}
@@ -277,9 +272,9 @@ function Sidebar({
       )}
     </React.Fragment>
   )
-  const sections = {
+  const sections = MinimalSidebar.sections(minimal.content, {
     bots: botsSection,
-    projects: minimalBotsOnly ? null : projectsSection,
+    projects: projectsSection,
     threads: threadsEnabled && (
       <ThreadsSection
         key="threads"
@@ -293,7 +288,7 @@ function Sidebar({
         }
       />
     )
-  }
+  })
 
   return (
     <TooltipProvider>
@@ -350,7 +345,7 @@ function Sidebar({
                       onProjectsCollapseTargetChange={setCollapseTarget}
                     />
                   ) : (
-                    <>
+                    <MinimalSidebar.WithSwitcher mode={minimal.mode}>
                       {!rowsMounted || (activityInbox && sidebarBody === 'agents') ? null : (
                         <SidebarNav
                           searchAccessory={
@@ -368,7 +363,7 @@ function Sidebar({
                       {sectionOrder.map((section) =>
                         rowsMounted || section === 'threads' ? sections[section] : null
                       )}
-                    </>
+                    </MinimalSidebar.WithSwitcher>
                   )}
                 </SidebarContentViewport>
               </SidebarSectionDragArea>
@@ -377,7 +372,7 @@ function Sidebar({
               {!rowsMounted || setScoped ? null : (
                 <div className="relative mt-auto shrink-0">
                   <LazySetupScriptPromptCard />
-                  {minimalMode ? null : <SidebarUpdatePillGate />}
+                  <MinimalSidebar.Footer mode={minimal.mode} />
 
                   <SidebarToolbar
                     workspaceBoardAvailable={workspaceBoardAvailable}

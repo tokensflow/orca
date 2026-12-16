@@ -11,6 +11,7 @@ import { BotSidebarHeaderTools } from './BotSidebarHeaderTools'
 import { FolderMenuContext } from './BotFolderMenu'
 import { BotSidebarNewMenu } from './BotSidebarNewMenu'
 import type { useBotCollapseAll } from './use-bot-collapse-all'
+import { useMinimalUiEnabled } from '@/minimal/minimal-store'
 
 export function BotSidebarSectionHeader({
   windowScoped,
@@ -67,6 +68,8 @@ export function BotSidebarSectionHeader({
     ? t('bots.section.expand', 'Expand Bots')
     : t('bots.section.collapse', 'Collapse Bots')
 
+  // Minimal UI lists Bots alone, so folding it would leave an empty sidebar.
+  const minimalUi = useMinimalUiEnabled()
   return (
     <SidebarSectionHeader
       customizeSection={windowScoped ? undefined : 'bots'}
@@ -91,7 +94,8 @@ export function BotSidebarSectionHeader({
                 }
               ),
               tooltip: collapseLabel,
-              onToggle: toggleBots
+              onToggle: toggleBots,
+              disabled: minimalUi
             }
       }
       titleAccessory={

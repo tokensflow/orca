@@ -10,7 +10,7 @@ import { RightSidebar } from '@/components/right-sidebar/right-sidebar-preload'
 import { withTerminalWebglPrime } from '@/lib/pane-manager/terminal-rendering/terminal-webgl-chunk-prime'
 import Sidebar from '../components/sidebar/index'
 import { AppRail } from '../components/app-rail/AppRail'
-import { MinimalAppRail } from '@/minimal/MinimalAppRail'
+import { MinimalShellHost } from '@/minimal/MinimalShellHost'
 import { useMinimalUiEnabled } from '@/minimal/minimal-store'
 import { RecoverableRenderErrorBoundary } from '../components/error-boundaries/RecoverableRenderErrorBoundary'
 import { FloatingTerminalToggleButton } from '../components/floating-terminal/trigger/FloatingTerminalToggleButton'
@@ -235,7 +235,7 @@ export function AppWorkspaceShell(props: {
               titlebarLeftControls={titlebarLeftControls}
               rail={
                 minimalUi ? (
-                  <MinimalAppRail listVisible={leftListOpen} style={layout.leftSidebarStyle} />
+                  <MinimalShellHost />
                 ) : (
                   <AppRail listVisible={leftListOpen} style={layout.leftSidebarStyle} />
                 )
