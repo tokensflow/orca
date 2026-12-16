@@ -3,6 +3,8 @@ import type { GlobalSettings } from '../../../../shared/settings/global-settings
 import type { TopLevelView } from '../../../../shared/ui-chrome/ui-chrome-types'
 import type { UISlice } from '@/store/slices/ui/ui-slice-contract'
 import type { AppRailIntroStage } from '@/store/slices/ui/ui-slice-contract-contextual'
+import { isMinimalUiEnabled } from '@/minimal/minimal-store'
+import { MINIMAL_APP_RAIL_WIDTH } from '@/minimal/minimal-config'
 
 /** Matches the right sidebar's side activity bar. */
 export const APP_RAIL_WIDTH = 40
@@ -14,6 +16,7 @@ type AppRailSettingsState = {
   settings: Pick<GlobalSettings, 'experimentalAppRail' | 'appRailAutoHide'> | null
   appRailPreview?: UISlice['appRailPreview']
   appRailIntroStage?: AppRailIntroStage | null
+  activeView?: TopLevelView
 }
 
 /** The rail is on: saved, or shown by the intro's preview without saving the setting. */
@@ -23,6 +26,9 @@ export function isAppRailOn(state: AppRailSettingsState): boolean {
 
 export function selectAppRailVisible(state: AppRailSettingsState): boolean {
   // Set windows (project and bot) keep a scoped sidebar without the app-wide navigation rail.
+  if (isMinimalUiEnabled()) {
+    return isMainWindow() && state.activeView !== 'settings'
+  }
   return isMainWindow() && isAppRailOn(state)
 }
 
@@ -30,12 +36,15 @@ export function selectAppRailVisible(state: AppRailSettingsState): boolean {
 export function selectAppRailAutoHide(state: AppRailSettingsState): boolean {
   // Dock the rail for the tour without adding a preference to Keep's settings write.
   const preferences = state.appRailPreview?.preferences ?? state.settings
-  return selectAppRailVisible(state) && preferences?.appRailAutoHide === true
+  return !isMinimalUiEnabled() && selectAppRailVisible(state) && preferences?.appRailAutoHide === true
 }
 
 /** Width the rail takes from the layout: an auto-hidden rail floats over the content and takes none. */
 export function selectAppRailWidth(state: AppRailSettingsState): number {
-  return selectAppRailVisible(state) && !selectAppRailAutoHide(state) ? APP_RAIL_WIDTH : 0
+  if (!selectAppRailVisible(state) || selectAppRailAutoHide(state)) {
+    return 0
+  }
+  return isMinimalUiEnabled() ? MINIMAL_APP_RAIL_WIDTH : APP_RAIL_WIDTH
 }
 
 /** Pages that live on the rail below Workspaces, in this order. With the rail on, each fills the page and hides the list. */

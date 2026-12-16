@@ -26,6 +26,7 @@ import {
 } from '../../components/terminal/workspace-mounting/background-terminal-worktree-mount'
 
 export type AppChromeLayout = ReturnType<typeof useAppChromeLayout>
+import { useMinimalUiEnabled } from '@/minimal/minimal-store'
 
 /** Derive titlebar, tab-strip ownership and surface mount decisions from store state. */
 export function useAppChromeLayout() {
@@ -42,6 +43,7 @@ export function useAppChromeLayout() {
   const rightSidebarExplorerView = useAppStore(getExplorerTreeView)
   const isFullScreen = useAppStoreKey('isFullScreen')
   const statusBarVisible = useAppStoreKey('statusBarVisible')
+  const minimalUi = useMinimalUiEnabled()
   const {
     showTitlebarAppNameSetting,
     leftSidebarAppearanceMode,
@@ -167,7 +169,7 @@ export function useAppChromeLayout() {
   )
   const showRightSidebarControls = canShowRightSidebarForView(activeView)
   const showTitlebarExpandButton = workspaceChromeActive && !hasTabBar && effectiveActiveTabExpanded
-  const statusBarShown = statusBarVisible && !workspaceWindowMode
+  const statusBarShown = statusBarVisible && !workspaceWindowMode && !minimalUi
 
   return useMemo(
     () => ({
