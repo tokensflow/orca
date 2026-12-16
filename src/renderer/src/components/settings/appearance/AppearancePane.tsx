@@ -7,6 +7,7 @@ import { AppearanceInterfaceSection } from './AppearanceInterfaceSection'
 import { AppearanceWindowSidebarSection } from './AppearanceWindowSidebarSection'
 import { SearchableSetting } from '../section-layout/SearchableSetting'
 import { SettingsGroup } from '../section-layout/SettingsGroup'
+import { MinimalUiModeSetting } from '@/minimal/MinimalUiModeSetting'
 import { matchesSettingsSearch } from '../search/settings-search'
 import { useAppStore } from '../../../store/index'
 import { useAppStoreKey } from '@/store/use-app-store-keys'
@@ -171,6 +172,7 @@ export function AppearancePane({
 
   return (
     <>
+      <MinimalUiModeSetting />
       {interfaceMatches ? (
         <SettingsGroup title={interfaceTitle}>
           <AppearanceInterfaceSection
