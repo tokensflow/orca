@@ -4,7 +4,6 @@ import type { TopLevelView } from '../../../../shared/ui-chrome/ui-chrome-types'
 import type { UISlice } from '@/store/slices/ui/ui-slice-contract'
 import type { AppRailIntroStage } from '@/store/slices/ui/ui-slice-contract-contextual'
 import { isMinimalUiEnabled } from '@/minimal/minimal-store'
-import { MINIMAL_APP_RAIL_WIDTH } from '@/minimal/minimal-config'
 
 /** Matches the right sidebar's side activity bar. */
 export const APP_RAIL_WIDTH = 40
@@ -41,10 +40,10 @@ export function selectAppRailAutoHide(state: AppRailSettingsState): boolean {
 
 /** Width the rail takes from the layout: an auto-hidden rail floats over the content and takes none. */
 export function selectAppRailWidth(state: AppRailSettingsState): number {
-  if (!selectAppRailVisible(state) || selectAppRailAutoHide(state)) {
-    return 0
-  }
-  return isMinimalUiEnabled() ? MINIMAL_APP_RAIL_WIDTH : APP_RAIL_WIDTH
+  // Minimal UI keeps the rail's layout but draws nothing in it: the sidebar carries its controls.
+  return !selectAppRailVisible(state) || selectAppRailAutoHide(state) || isMinimalUiEnabled()
+    ? 0
+    : APP_RAIL_WIDTH
 }
 
 /** Pages that live on the rail below Workspaces, in this order. With the rail on, each fills the page and hides the list. */

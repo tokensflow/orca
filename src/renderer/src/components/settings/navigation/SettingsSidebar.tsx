@@ -127,6 +127,8 @@ export function SettingsSidebar({
     () => pageRows.filter((page) => !pageGroups.some((group) => group.pages.includes(page))),
     [pageGroups, pageRows]
   )
+  // Pinned pages and Project Settings fold into Minimal UI's "More settings" with the footer.
+  const minimalNav = useMinimalSettingsGroups(pageGroups, activeSectionId, pinnedPages.length + 1)
   const { collapsedGroupIds, toggleGroup, revealSection } = useSettingsProjectGroupCollapse(
     projectTree,
     activeSectionId,
@@ -177,7 +179,6 @@ export function SettingsSidebar({
     setSelectedResultKey(results[nextIndex].key)
   }
   const leftSidebarStyle = useMemo(() => resolveLeftSidebarStyleVariables(settings), [settings])
-  const minimalNav = useMinimalSettingsGroups(pageGroups, activeSectionId)
   // Hiding the app-sidebar prompt must not remove Settings’ stable checklist entry.
   const showSetupGuide =
     setupGuideProgress?.ready && setupGuideProgress.doneCount < setupGuideProgress.total
@@ -328,7 +329,7 @@ export function SettingsSidebar({
           </div>
         </div>
       )}
-      {isSearching ? null : (
+      {isSearching || !minimalNav.moreOpen ? null : (
         <SettingsSidebarFooter
           pinnedPages={pinnedPages.map((page) => (
             <SettingsSidebarPageItem key={page.id} page={page} {...pageNav} />

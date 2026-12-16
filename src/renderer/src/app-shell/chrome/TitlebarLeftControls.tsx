@@ -34,6 +34,7 @@ import {
 } from '@/lib/workspace/ownership/window-ownership-client'
 import { useMoveBackAction, useMoveBackDestinationLabel } from './window-move-back-action'
 import { appStoreActions } from '@/store/actions'
+import { useMinimalBrandSuffix } from '@/minimal/minimal-store'
 
 type TitlebarControlRole = 'menu' | 'toggle' | 'back' | 'forward'
 type TitlebarControls = Record<TitlebarControlRole, HTMLButtonElement | null>
@@ -97,6 +98,7 @@ export function TitlebarLeftControls({ layout }: { layout: AppChromeLayout }): R
   const t = useTranslate()
   const toggleSidebar = appStoreActions.toggleSidebar
   const isSecondaryWindow = isSecondaryAppWindow()
+  const minimalBrand = useMinimalBrandSuffix()
   const { movingBack, moveBack } = useMoveBackAction()
   const moveBackLabel = useMoveBackDestinationLabel()
   const updateSettings = appStoreActions.updateSettings
@@ -163,6 +165,9 @@ export function TitlebarLeftControls({ layout }: { layout: AppChromeLayout }): R
             {/* Clears native buttons the desktop layout puts on the left (e.g. GNOME "close:"). */}
             <div className="window-controls-leading-spacer" aria-hidden />
             <img src={logo} alt="" aria-hidden className="titlebar-logo" />
+            {minimalBrand ? (
+              <span className="titlebar-app-name-main px-1">{minimalBrand}</span>
+            ) : null}
             <Tooltip>
               <TooltipTrigger asChild>
                 <button
@@ -189,7 +194,10 @@ export function TitlebarLeftControls({ layout }: { layout: AppChromeLayout }): R
           <ContextMenu onOpenChange={setAppNameMenuOpen}>
             <ContextMenuTrigger asChild>
               <div className="titlebar-app-name" aria-label={t('auto.App.5096cbbc86', 'Orca')}>
-                <span className="titlebar-app-name-main">{t('auto.App.5096cbbc86', 'Orca')}</span>
+                <span className="titlebar-app-name-main">
+                  {t('auto.App.5096cbbc86', 'Orca')}
+                  {minimalBrand ? ` ${minimalBrand}` : null}
+                </span>
               </div>
             </ContextMenuTrigger>
             {hasOpenedAppNameMenu ? (
@@ -250,7 +258,7 @@ export function TitlebarLeftControls({ layout }: { layout: AppChromeLayout }): R
         )}
       </div>
       {/* Show shared workspace/page history wherever its shortcut is available. */}
-      {shouldShowWorktreeHistoryControls(activeView) && !isTabWindow() && (
+      {shouldShowWorktreeHistoryControls(activeView) && !isTabWindow() && !minimalBrand && (
         // Collapsed headers shrink-wrap, so ml-auto alone cannot leave a history-button gutter.
         <div className="ml-auto mr-3 flex items-center pl-2">
           <Tooltip>
