@@ -6,7 +6,7 @@ import {
   MINIMAL_CORE_SETTINGS_SECTION_IDS,
   minimalCopy
 } from './minimal-config'
-import { useMinimalUiEnabled } from './minimal-store'
+import { useMinimalHides } from './minimal-store'
 
 type NavPageLike = {
   id: string
@@ -35,11 +35,13 @@ export function useMinimalSettingsGroups<P extends NavPageLike>(
   extraFoldedCount = 0
 ): {
   enabled: boolean
+  hideSetupGuide: boolean
   groups: NavGroupLike<P>[]
   moreOpen: boolean
   moreToggle: React.ReactNode
 } {
-  const enabled = useMinimalUiEnabled()
+  const enabled = useMinimalHides('settingsFold')
+  const hideSetupGuide = useMinimalHides('setupGuide')
   const locale = useIntlLocale()
   const [moreOpen, setMoreOpen] = useState(false)
   const all = groups.flatMap((group) => group.pages)
@@ -56,14 +58,16 @@ export function useMinimalSettingsGroups<P extends NavPageLike>(
       setMoreOpen(true)
     }
   }
+  const listed = (page: P): boolean => !hideSetupGuide || page.id !== 'setup-guide'
   if (!enabled) {
-    return { enabled, groups: [...groups], moreOpen: true, moreToggle: null }
+    const flat = groups.map((group) => ({ ...group, pages: group.pages.filter(listed) }))
+    return { enabled, hideSetupGuide, groups: flat, moreOpen: true, moreToggle: null }
   }
   const corePages = new Set(core)
   const rest = groups
     .map((group) => ({
       ...group,
-      pages: group.pages.filter((page) => !corePages.has(page) && page.id !== 'setup-guide')
+      pages: group.pages.filter((page) => !corePages.has(page) && listed(page))
     }))
     .filter((group) => group.pages.length > 0)
   const moreCount = rest.reduce((n, group) => n + group.pages.length, 0) + extraFoldedCount
@@ -89,6 +93,7 @@ export function useMinimalSettingsGroups<P extends NavPageLike>(
   )
   return {
     enabled,
+    hideSetupGuide,
     groups: moreOpen ? [coreGroup, ...rest] : [coreGroup],
     moreOpen,
     moreToggle
