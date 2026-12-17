@@ -3,27 +3,36 @@ import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { appStoreActions } from '@/store/actions'
 import { isBotPage } from '@/components/bots/bot-workspace'
 import { BOTS_GROUP_KEY } from '../../../shared/sidebar-list/sections/group-keys'
-import { rememberMinimalActiveWorkspace, setMinimalSidebarMode } from './minimal-store'
+import {
+  minimalHides,
+  rememberMinimalActiveWorkspace,
+  setMinimalSidebarMode,
+  useMinimalHides
+} from './minimal-store'
 
 let rightSidebarClosedThisSession = false
 
-/** Minimal UI lists Bots alone with no fold control, so a Bots fold saved in the full UI is opened. */
+/** The Bot/Projects switcher lists Bots alone with no fold control, so a Bots fold saved in the full UI is opened. */
 function useBotsUnfolded(): void {
+  const axis = useMinimalHides('sidebarAxis')
   const botsFolded = useAppStoreKey('collapsedGroups', (groups) => groups.has(BOTS_GROUP_KEY))
   useEffect(() => {
-    if (botsFolded) {
+    if (axis && botsFolded) {
       appStoreActions.toggleCollapsedGroup(BOTS_GROUP_KEY)
     }
-  }, [botsFolded])
+  }, [axis, botsFolded])
 }
 
-/** Minimal mode starts each session with the inspector closed; Cmd+Shift+E and the titlebar toggle still open it. */
+/** Each session starts with the inspector closed; Cmd+Shift+E and the titlebar toggle still open it. */
 function useRightSidebarClosedByDefault(): void {
   const persistedUIReady = useAppStoreKey('persistedUIReady')
   useEffect(() => {
     if (persistedUIReady && !rightSidebarClosedThisSession) {
       rightSidebarClosedThisSession = true
-      appStoreActions.setRightSidebarOpen(false)
+      // Read once at launch: turning the switch on mid-session must not slam an open inspector shut.
+      if (minimalHides('inspectorClosedOnLaunch')) {
+        appStoreActions.setRightSidebarOpen(false)
+      }
     }
   }, [persistedUIReady])
 }
@@ -33,6 +42,7 @@ function useRightSidebarClosedByDefault(): void {
  * anywhere (palette, notification, history). The startup workspace is remembered without moving the saved axis.
  */
 function useSidebarModeFollowsActiveWorkspace(): void {
+  const axis = useMinimalHides('sidebarAxis')
   const activeWorktreeId = useAppStoreKey('activeWorktreeId')
   const previous = useRef<string | null | undefined>(undefined)
   useEffect(() => {
@@ -41,7 +51,7 @@ function useSidebarModeFollowsActiveWorkspace(): void {
       return
     }
     previous.current = activeWorktreeId
-    if (!activeWorktreeId) {
+    if (!activeWorktreeId || !axis) {
       return
     }
     const mode = isBotPage(activeWorktreeId) ? 'bot' : 'project'
@@ -49,10 +59,10 @@ function useSidebarModeFollowsActiveWorkspace(): void {
     if (!first) {
       setMinimalSidebarMode(mode)
     }
-  }, [activeWorktreeId])
+  }, [activeWorktreeId, axis])
 }
 
-/** Session hooks for Minimal UI; renders nothing, so the old 52px rail column is gone. */
+/** Session hooks for Minimal UI; renders nothing. Mounted in every main shell, each hook checks its own switch. */
 export function MinimalShellHost(): null {
   useRightSidebarClosedByDefault()
   useSidebarModeFollowsActiveWorkspace()

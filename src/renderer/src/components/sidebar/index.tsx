@@ -201,13 +201,8 @@ function Sidebar({
   const projectsFirst = useAppStoreKey('sidebarProjectsFirst')
   const sidebarSectionDragSensors = useSidebarSectionDragSensors()
   // One reading with the workspace shortcut, which must know a Projects fold applies before Bots mounts.
-  const {
-    mode: minimalMode,
-    content: minimalContent,
-    botsOnly,
-    botsShown,
-    projectsCollapsed
-  } = MinimalSidebar.useAxis(setScoped)
+  const minimal = MinimalSidebar.useAxis(setScoped)
+  const { botsOnly, botsShown, projectsCollapsed } = minimal
   const sidebarRef = React.useCallback(
     (node: HTMLDivElement | null) => {
       containerRef.current = node
@@ -307,7 +302,7 @@ function Sidebar({
     </React.Fragment>
   )
   const ordered = projectsFirst ? [projectsSection, botsSection] : [botsSection, projectsSection]
-  const sections = MinimalSidebar.sections(minimalContent, botsSection, ordered)
+  const sections = MinimalSidebar.sections(minimal.content, botsSection, ordered)
 
   return (
     <TooltipProvider>
@@ -365,7 +360,7 @@ function Sidebar({
                   ) : (
                     <>
                       {/* The inbox lists only what needs you; workspace search stays with Workspaces. */}
-                      {minimalMode ? <MinimalSidebar.AxisSwitcher /> : null}
+                      {minimal.mode ? <MinimalSidebar.AxisSwitcher /> : null}
                       {activityInbox && sidebarBody === 'agents' ? null : (
                         <SidebarNav projectScoped={false} />
                       )}
@@ -380,7 +375,7 @@ function Sidebar({
               {setScoped ? null : (
                 <div className="relative mt-auto shrink-0">
                   <LazySetupScriptPromptCard />
-                  {minimalMode ? <MinimalSidebar.Footer /> : <SidebarUpdatePillGate />}
+                  <MinimalSidebar.Footer fallback={<SidebarUpdatePillGate />} />
 
                   <SidebarToolbar
                     workspaceBoardAvailable={workspaceBoardAvailable}
