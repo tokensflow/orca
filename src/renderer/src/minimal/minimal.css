@@ -1,16 +1,18 @@
-/* Minimal UI (thin fork): pure subtraction. Hide-only rules; no color, contrast or font overrides. */
+/* Minimal UI (thin fork): pure subtraction. Hide-only rules; no color, contrast or font overrides.
+   minimal-store.ts lists each hidden feature id in :root[data-orca-minimal-hide]. */
 
 /* Sidebar onboarding checklist entry (setup guide progress row). */
-:root[data-orca-minimal='true'] div:has(> [data-contextual-tour-target='setup-guide-entry']) {
+:root[data-orca-minimal-hide~='setupGuide']
+  div:has(> [data-contextual-tour-target='setup-guide-entry']) {
   display: none;
 }
 
 /* Bots/Projects drag seam: the minimal sidebar shows one axis at a time. */
-:root[data-orca-minimal='true'] [data-sidebar-bots-resize-handle] {
+:root[data-orca-minimal-hide~='sidebarAxis'] [data-sidebar-bots-resize-handle] {
   display: none;
 }
 
 /* Chat message timeline ticks on the transcript's right edge. */
-:root[data-orca-minimal='true'] [data-native-chat-rail] {
+:root[data-orca-minimal-hide~='chatTimeline'] [data-native-chat-rail] {
   display: none;
 }

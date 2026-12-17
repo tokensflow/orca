@@ -336,7 +336,7 @@ export function SettingsSidebar({
           ))}
           count={repoSections.length}
           activeSectionId={activeSectionId}
-          progress={showSetupGuide && !minimalNav.enabled ? setupGuideProgress : null}
+          progress={showSetupGuide && !minimalNav.hideSetupGuide ? setupGuideProgress : null}
           onSelect={onSelectSection}
           onPreload={onPreloadSection}
           navItemClassName={navItemClassName}

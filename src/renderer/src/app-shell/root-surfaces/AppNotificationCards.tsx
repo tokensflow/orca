@@ -17,7 +17,7 @@ import { isMainWindow } from '@/lib/workspace/ownership/window-ownership-client'
 import { OverlayBoundary } from './app-root-surface-boundaries'
 import { useAppStore } from '../../store/index'
 import { useAppStoreKey } from '@/store/use-app-store-keys'
-import { useMinimalUiEnabled } from '@/minimal/minimal-store'
+import { useMinimalHidden } from '@/minimal/minimal-store'
 
 const AgentCliUpdateCard = lazy(() =>
   import('../../components/agent-cli-update/AgentCliUpdateCard').then((module) => ({
@@ -102,7 +102,7 @@ export function AppNotificationCards({
   onboardingClosedAt: number | null | undefined
 }): JSX.Element {
   const mainWindow = isMainWindow()
-  const minimalUi = useMinimalUiEnabled()
+  const minimalHidden = useMinimalHidden()
   // Why mount time: the window is judged per launch, so crossing 48h mid-session waits for the next one.
   const [mountedAt] = useState(() => Date.now())
   const inviteAllowed =
@@ -115,7 +115,7 @@ export function AppNotificationCards({
   const compact = useMediaQuery('(max-width: 48rem), (max-height: 30rem)')
   const stackIntro = useAppStoreKey('appRailIntroStage', (stage) => compact && stage === 'intro')
   const intro =
-    mainWindow && !minimalUi ? (
+    mainWindow && !minimalHidden.appRailIntro ? (
       <OverlayBoundary boundaryId="overlay.app-rail-intro" resetKey={activeView}>
         <AppRailIntroHost stacked={stackIntro} />
       </OverlayBoundary>
@@ -126,21 +126,21 @@ export function AppNotificationCards({
       {!stackIntro ? intro : null}
       <NotificationCardStack>
         {stackIntro ? intro : null}
-        {mainWindow && chatUiHereCornerCardOpen && !minimalUi ? (
+        {mainWindow && chatUiHereCornerCardOpen && !minimalHidden.chatUiHereCard ? (
           <Suspense fallback={null}>
             <OverlayBoundary boundaryId="overlay.chat-ui-here-corner-card" resetKey={activeView}>
               <ChatUiHereCornerCard onClose={onChatUiHereCornerCardClose} />
             </OverlayBoundary>
           </Suspense>
         ) : null}
-        {mountCliCard && cliCard && !minimalUi ? (
+        {mountCliCard && cliCard && !minimalHidden.agentCliUpdateCard ? (
           <Suspense fallback={null}>
             <OverlayBoundary boundaryId="overlay.agent-cli-update-card" resetKey={activeView}>
               <AgentCliUpdateCard gate={cliCard} inviteOnly={suppressStandardCliToast} />
             </OverlayBoundary>
           </Suspense>
         ) : null}
-        {mainWindow && shouldMountUpdateCard && !minimalUi ? (
+        {mainWindow && shouldMountUpdateCard && !minimalHidden.updateCard ? (
           <Suspense fallback={null}>
             <OverlayBoundary boundaryId="overlay.update-card" resetKey={activeView}>
               <UpdateCard />
@@ -157,7 +157,7 @@ export function AppNotificationCards({
         <OverlayBoundary boundaryId="overlay.workspace-cleanup-run" resetKey={activeView}>
           <WorkspaceCleanupRunCard />
         </OverlayBoundary>
-        {mainWindow && !minimalUi ? (
+        {mainWindow && !minimalHidden.starNag ? (
           <OverlayBoundary boundaryId="overlay.star-nag" resetKey={activeView}>
             <StarNagCard />
           </OverlayBoundary>
