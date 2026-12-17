@@ -1,7 +1,7 @@
 // Everything the upstream sidebar mounts for Minimal UI, behind one import so its guards stay one-liners.
 import type React from 'react'
 import { minimalSidebarContent } from './minimal-config'
-import { useMinimalSidebarMode } from './minimal-store'
+import { useMinimalHides, useMinimalSidebarMode } from './minimal-store'
 import { MinimalAxisSwitcher } from './MinimalAxisSwitcher'
 import { MinimalBotsOffNotice } from './MinimalBotsOffNotice'
 import { MinimalSidebarFooter } from './MinimalSidebarFooter'
@@ -10,9 +10,9 @@ import { SidebarUpdatePillGate } from '@/components/sidebar/updates/SidebarUpdat
 export { useMinimalSidebarMode as useMode }
 export { minimalSidebarContent as content }
 
-/** Minimal UI's footer (Settings and activity pills) in place of upstream's update pill. */
-export function Footer({ mode }: { mode: unknown }): React.JSX.Element {
-  return mode ? <MinimalSidebarFooter /> : <SidebarUpdatePillGate />
+/** With the app rail hidden the footer carries Settings and activity pills; otherwise upstream's update pill. */
+export function Footer(): React.JSX.Element {
+  return useMinimalHides('appRail') ? <MinimalSidebarFooter /> : <SidebarUpdatePillGate />
 }
 
 /** The sidebar's list, topped by the Bot/Projects switcher while Minimal UI is on. */

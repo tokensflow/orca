@@ -548,6 +548,7 @@
 1 src/renderer/src/lib/workspace/creation/worktree-creation-structured-session.ts:wildcard
 1 src/renderer/src/lib/workspace/ownership/worktree-git-copy.ts:wildcard
 1 src/renderer/src/lib/workspace/ownership/worktree-host-connection-phase.ts:wildcard
+1 src/renderer/src/minimal/minimal-sidebar-slots.tsx:wildcard
 1 src/renderer/src/runtime/activity-marks/activity-mark-host-sync.ts:wildcard
 1 src/renderer/src/runtime/agent-orchestration/remote-agent-orchestration.ts:wildcard
 1 src/renderer/src/runtime/agent-orchestration/worker-auto-close.ts:wildcard

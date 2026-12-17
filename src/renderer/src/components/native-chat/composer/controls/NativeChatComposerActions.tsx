@@ -29,8 +29,8 @@ import { NativeChatDictationButton } from './NativeChatDictationButton'
 import { NativeChatContextUsageRing } from '../../usage/NativeChatContextUsageRing'
 import type { NativeChatContextUsageSummary } from '../../../../../../shared/native-chat/native-chat-context-usage-summary'
 import type { NativeChatOptionPickerRequest } from '../../session/options/controls/native-chat-option-picker-request'
-import { useMinimalUiEnabled } from '@/minimal/minimal-store'
-import { minimalHidesComposerControl } from '@/minimal/minimal-config'
+import { useMinimalHidden } from '@/minimal/minimal-store'
+import { minimalComposerControls } from '@/minimal/minimal-config'
 import type { NativeChatSteerChordPreview } from '../../../../../../shared/native-chat/input/composer/use-native-chat-steer-chord-preview'
 
 export type NativeChatComposerActionsProps = {
@@ -117,7 +117,7 @@ export const NativeChatComposerActions = memo(function NativeChatComposerActions
   launchPrompt = false
 }: NativeChatComposerActionsProps): React.JSX.Element {
   const t = useTranslate()
-  const minimalUi = useMinimalUiEnabled()
+  const minimalHidden = useMinimalHidden()
   useUiLanguageRevision()
   const sendShortcut = useAppStoreKey('settings', nativeChatSendShortcut)
   const saveReason =
@@ -342,13 +342,7 @@ export const NativeChatComposerActions = memo(function NativeChatComposerActions
     <NativeChatComposerToolbar
       left={left}
       focusComposer={focusComposer}
-      right={
-        minimalUi
-          ? right.filter(
-              (item) => !minimalHidesComposerControl(item.id, contextUsage?.percentage ?? null)
-            )
-          : right
-      }
+      right={minimalComposerControls(minimalHidden, right, contextUsage?.percentage ?? null)}
       primary={
         steerPreview && !editSession && (steerPreview === 'steer-queued' || !sendDisabled) ? (
           <NativeChatComposerPrimaryButton

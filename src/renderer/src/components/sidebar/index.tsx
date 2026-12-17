@@ -372,7 +372,7 @@ function Sidebar({
               {!rowsMounted || setScoped ? null : (
                 <div className="relative mt-auto shrink-0">
                   <LazySetupScriptPromptCard />
-                  <MinimalSidebar.Footer mode={minimal.mode} />
+                  <MinimalSidebar.Footer />
 
                   <SidebarToolbar
                     workspaceBoardAvailable={workspaceBoardAvailable}

@@ -3,11 +3,17 @@
 import { act, cleanup, fireEvent, render } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it } from 'vitest'
 import { useMinimalSettingsGroups } from './minimal-settings-nav'
-import { setMinimalUiEnabled } from './minimal-store'
+import { resetMinimalFeatures, setMinimalFeatureHidden, setMinimalUiEnabled } from './minimal-store'
+import { buildSettingsPageRows } from '@/components/settings/navigation/settings-pages'
+import { buildMinimalSettingsSections } from './minimal-settings-page'
 
 const page = (id: string) => ({ id, members: [{ id }], children: [] })
 const GROUPS = [
-  { id: 'top', title: null, pages: [page('general'), page('appearance'), page('git')] },
+  {
+    id: 'top',
+    title: null,
+    pages: [page('general'), page('appearance'), page('git'), page('minimal-ui')]
+  },
   { id: 'app', title: 'App', pages: [page('terminal'), page('privacy')] }
 ]
 
@@ -24,6 +30,7 @@ function Harness({ active }: { active: string }): React.JSX.Element {
 beforeEach(() => setMinimalUiEnabled(true))
 afterEach(() => {
   cleanup()
+  resetMinimalFeatures()
   setMinimalUiEnabled(false)
 })
 
@@ -31,7 +38,7 @@ it('folds non-core pages and counts the footer extras', () => {
   const view = render(<Harness active="general" />)
   const nav = view.getByTestId('nav')
   expect(nav.dataset.open).toBe('false')
-  expect(nav.textContent).toContain('general,appearance,terminal')
+  expect(nav.textContent).toContain('minimal-ui,general,appearance,terminal')
   // git and privacy, plus the two footer entries.
   expect(view.container.querySelector('[data-minimal-settings-more]')?.textContent).toContain('(4)')
 })
@@ -61,4 +68,21 @@ it('a project section opens the drawer once and never locks it', () => {
   expect(nav.dataset.open).toBe('false')
   view.rerender(<Harness active="repo-123" />)
   expect(nav.dataset.open).toBe('false')
+})
+
+it('registers the Minimal UI page first in Settings', () => {
+  const rows = buildSettingsPageRows(buildMinimalSettingsSections(), (_key, fallback) => fallback)
+  expect(rows[0]?.id).toBe('minimal-ui')
+  expect(rows[0]?.group).toBe('top')
+})
+
+it('lists every page flat once its fold switch is off, or the master switch is off', () => {
+  setMinimalFeatureHidden('settingsFold', false)
+  const view = render(<Harness active="general" />)
+  const nav = view.getByTestId('nav')
+  expect(nav.textContent).toBe('general,appearance,git,minimal-ui|terminal,privacy')
+  expect(view.container.querySelector('[data-minimal-settings-more]')).toBeNull()
+  setMinimalFeatureHidden('settingsFold', true)
+  act(() => setMinimalUiEnabled(false))
+  expect(nav.textContent).toBe('general,appearance,git,minimal-ui|terminal,privacy')
 })

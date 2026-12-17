@@ -11,7 +11,7 @@ import { withTerminalWebglPrime } from '@/lib/pane-manager/terminal-rendering/te
 import Sidebar from '../components/sidebar/index'
 import { AppRail } from '../components/app-rail/AppRail'
 import { MinimalShellHost } from '@/minimal/MinimalShellHost'
-import { useMinimalUiEnabled } from '@/minimal/minimal-store'
+import { useMinimalHides, useMinimalUiEnabled } from '@/minimal/minimal-store'
 import { RecoverableRenderErrorBoundary } from '../components/error-boundaries/RecoverableRenderErrorBoundary'
 import { FloatingTerminalToggleButton } from '../components/floating-terminal/trigger/FloatingTerminalToggleButton'
 import { TerminalWorkbenchContainer } from '../components/terminal/workbench/TerminalWorkbenchContainer'
@@ -147,6 +147,7 @@ export function AppWorkspaceShell(props: {
   const t = useTranslate()
   const { layout, floatingWorkspace } = props
   const minimalUi = useMinimalUiEnabled()
+  const minimalHidesRail = useMinimalHides('appRail')
   const titlebarLeftControls = <TitlebarLeftControls layout={layout} />
   const pageColumnRef = useRef<HTMLDivElement | null>(null)
   useRailPageFocusRecovery(pageColumnRef)
@@ -230,13 +231,12 @@ export function AppWorkspaceShell(props: {
             </div>
           ) : null}
           <div className="flex flex-row flex-1 min-h-0 overflow-hidden">
+            {minimalUi ? <MinimalShellHost /> : null}
             <AppShellLeftColumn
               layout={layout}
               titlebarLeftControls={titlebarLeftControls}
               rail={
-                minimalUi ? (
-                  <MinimalShellHost />
-                ) : (
+                minimalHidesRail ? null : (
                   <AppRail listVisible={leftListOpen} style={layout.leftSidebarStyle} />
                 )
               }

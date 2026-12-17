@@ -12,6 +12,7 @@ import { SettingsSection } from '../section-layout/SettingsSection'
 import { translate } from '@/i18n/i18n'
 import type { Translate } from '@/i18n/use-translate'
 import { getSettingsHostServerName, type SettingsRenderContext } from './settings-render-context'
+export { renderMinimalUiSettingsSection } from '@/minimal/MinimalUiSettingsSection'
 
 const DevToolsPane = import.meta.env.DEV
   ? lazyWithRetry(

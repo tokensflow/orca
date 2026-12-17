@@ -175,6 +175,7 @@ const LazyAdvancedGroup = lazyWithPreload(() =>
           {m.renderExperimentalSettingsSection(context, t)}
           {m.renderDevSettingsSection(context, t)}
           {m.renderPluginsSettingsSection(context)}
+          {m.renderMinimalUiSettingsSection(context)}
         </>
       )
     }
