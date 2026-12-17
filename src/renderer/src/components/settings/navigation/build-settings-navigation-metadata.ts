@@ -23,6 +23,7 @@ import {
   buildRemoteSettingsSections
 } from './settings-navigation-remote-sections'
 import { buildWorkflowSettingsSections } from './settings-navigation-workflow-sections'
+import { buildMinimalSettingsSections } from '@/minimal/minimal-settings-page'
 
 export function buildSettingsNavigationMetadata(
   {
@@ -125,7 +126,8 @@ export function buildSettingsNavigationMetadata(
     ...buildRemoteSettingsSections(options, runtimeEnvironmentsSearchEntry, t),
     // Directly above Projects, as bots sit above the projects in the sidebar.
     ...buildBotSettingsSections(options),
-    ...buildProjectSettingsSections(options, reposById, t)
+    ...buildProjectSettingsSections(options, reposById, t),
+    ...buildMinimalSettingsSections()
   ].map((section) => {
     const page = getSettingsPageDefinition(section.id)
     const pageTitle = page && t(page.titleKey, page.titleDefault)

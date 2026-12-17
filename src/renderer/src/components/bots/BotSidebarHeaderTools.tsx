@@ -4,7 +4,7 @@ import { SIDEBAR_HEADER_REVEAL_ON_HOVER_CLASS } from '@/components/sidebar/sideb
 import type { HostedEntry } from '../../../../shared/bots/bot-sidebar-host-filter'
 import { BotSidebarOptionsMenu } from './BotSidebarOptionsMenu'
 import { BotSidebarSearchButton } from './BotSidebarSearch'
-import { useMinimalUiEnabled } from '@/minimal/minimal-store'
+import { useMinimalHides } from '@/minimal/minimal-store'
 
 /** The Bots header's options (shown on header hover, as in Projects) and search, which stays beside New. */
 export function BotSidebarHeaderTools({
@@ -22,7 +22,7 @@ export function BotSidebarHeaderTools({
 }): React.JSX.Element {
   const [optionsMenuOpen, setOptionsMenuOpen] = useState(false)
   // Minimal UI: the sidebar's global search already covers bots.
-  const minimalUi = useMinimalUiEnabled()
+  const minimalHidesSearch = useMinimalHides('botsSearch')
   return (
     <div className="flex shrink-0 items-center gap-1">
       <div
@@ -34,7 +34,7 @@ export function BotSidebarHeaderTools({
       >
         <BotSidebarOptionsMenu entries={entries} onMenuOpenChange={setOptionsMenuOpen} />
       </div>
-      {showSearch && !minimalUi ? (
+      {showSearch && !minimalHidesSearch ? (
         <BotSidebarSearchButton
           open={searchOpen}
           buttonRef={searchButtonRef}

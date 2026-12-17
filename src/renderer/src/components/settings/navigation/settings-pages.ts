@@ -2,6 +2,7 @@ import { translate } from '@/i18n/i18n'
 import type { Translate } from '@/i18n/use-translate'
 import type { SettingsNavInstallStatus, SettingsNavSection } from './settings-navigation-types'
 import { isBotsSettingsSection } from '../bots/bot-settings-section-ids'
+import { MINIMAL_SETTINGS_PAGE } from '@/minimal/minimal-settings-page'
 
 // Sidebar pages group the existing sections; each section keeps its own id, visibility and deep links.
 export type SettingsPageGroupId = 'top' | 'agents' | 'connections' | 'workspace' | 'app' | 'pinned'
@@ -28,6 +29,7 @@ export const SETTINGS_PAGE_GROUPS: readonly {
 ]
 
 export const SETTINGS_PAGES: readonly SettingsPageDefinition[] = [
+  MINIMAL_SETTINGS_PAGE,
   {
     id: 'general',
     group: 'top',

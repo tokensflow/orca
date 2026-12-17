@@ -5,13 +5,18 @@ import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { selectSidebarBotsShown } from '@/components/sidebar/worktree-list/navigation/sidebar-keyboard-cycle-state'
 import { PROJECTS_SECTION_GROUP_KEY } from '../../../shared/sidebar-list/sections/group-keys'
 import { minimalSidebarContent } from './minimal-config'
-import { useMinimalSidebarMode } from './minimal-store'
+import { useMinimalHides, useMinimalSidebarMode } from './minimal-store'
 import { MinimalBotsOffNotice } from './MinimalBotsOffNotice'
+import { MinimalSidebarFooter } from './MinimalSidebarFooter'
 
 export { useMinimalSidebarMode as useMode }
 export { MinimalAxisSwitcher as AxisSwitcher } from './MinimalAxisSwitcher'
-export { MinimalSidebarFooter as Footer } from './MinimalSidebarFooter'
 export { minimalSidebarContent as content }
+
+/** With the app rail hidden the footer carries Settings and activity pills; otherwise upstream's update pill. */
+export function Footer({ fallback }: { fallback: React.ReactNode }): React.ReactNode {
+  return useMinimalHides('appRail') ? <MinimalSidebarFooter /> : fallback
+}
 
 export function useAxis(setScoped: boolean) {
   const mode = useMinimalSidebarMode(setScoped)

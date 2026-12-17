@@ -3,7 +3,7 @@ import type { GlobalSettings } from '../../../../shared/settings/global-settings
 import type { TopLevelView } from '../../../../shared/ui-chrome/ui-chrome-types'
 import type { UISlice } from '@/store/slices/ui/ui-slice-contract'
 import type { AppRailIntroStage } from '@/store/slices/ui/ui-slice-contract-contextual'
-import { isMinimalUiEnabled } from '@/minimal/minimal-store'
+import { minimalHides } from '@/minimal/minimal-store'
 
 /** Matches the right sidebar's side activity bar. */
 export const APP_RAIL_WIDTH = 40
@@ -25,7 +25,7 @@ export function isAppRailOn(state: AppRailSettingsState): boolean {
 
 export function selectAppRailVisible(state: AppRailSettingsState): boolean {
   // Set windows (project and bot) keep a scoped sidebar without the app-wide navigation rail.
-  if (isMinimalUiEnabled()) {
+  if (minimalHides('appRail')) {
     return isMainWindow() && state.activeView !== 'settings'
   }
   return isMainWindow() && isAppRailOn(state)
@@ -35,13 +35,15 @@ export function selectAppRailVisible(state: AppRailSettingsState): boolean {
 export function selectAppRailAutoHide(state: AppRailSettingsState): boolean {
   // Dock the rail for the tour without adding a preference to Keep's settings write.
   const preferences = state.appRailPreview?.preferences ?? state.settings
-  return !isMinimalUiEnabled() && selectAppRailVisible(state) && preferences?.appRailAutoHide === true
+  return (
+    !minimalHides('appRail') && selectAppRailVisible(state) && preferences?.appRailAutoHide === true
+  )
 }
 
 /** Width the rail takes from the layout: an auto-hidden rail floats over the content and takes none. */
 export function selectAppRailWidth(state: AppRailSettingsState): number {
   // Minimal UI keeps the rail's layout but draws nothing in it: the sidebar carries its controls.
-  return !selectAppRailVisible(state) || selectAppRailAutoHide(state) || isMinimalUiEnabled()
+  return !selectAppRailVisible(state) || selectAppRailAutoHide(state) || minimalHides('appRail')
     ? 0
     : APP_RAIL_WIDTH
 }
