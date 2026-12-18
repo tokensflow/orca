@@ -83,7 +83,26 @@ What the maintainer changed after merging #71041 (commit `b40ba65d3`), so do thi
 - Compute shared values such as the child env once.
 - Test at the layer that owns the logic (fake timers at the probe boundary), not one layer up.
 
-## Build and install (no local compile)
+## Automatic updates
+
+- [`.github/workflows/fork-minimal-build.yml`](../../.github/workflows/fork-minimal-build.yml): every push to
+  `feat/minimal-ui-config` runs typecheck and the fork tests on a free GitHub `macos-15` runner, builds the
+  side-by-side app, and publishes prerelease `minimal-auto-<commit12>` with a `.sha256`. It keeps the newest 5.
+- [`scripts/fork/orca-minimal-update.sh`](../../scripts/fork/orca-minimal-update.sh), run hourly by launchd
+  (`com.tokensflow.orca-minimal-updater`):
+  - `sync`: if upstream `main` moved, rebases `feat/minimal-ui` and then `feat/minimal-ui-config` in a detached
+    worktree under `~/Library/Application Support/orca-minimal-updater/`, and pushes `main` plus both branches
+    atomically with `--force-with-lease`. That push starts the build. On a conflict it starts one Amp orb per
+    upstream commit to resolve it (`AMP_RESOLVE=0` in `~/.config/orca-minimal-updater.env` turns that off).
+  - `install`: downloads the newest `minimal-auto-*` release, checks its SHA-256, and installs it. If Orca Minimal
+    is running it asks once whether to restart now; otherwise it installs the next time the app is closed. The
+    previous build is kept as `previous.app` in the state folder.
+  - `status` shows the installed commit, latest release and latest build. `setup` / `uninstall` manage the job.
+  - Log: `~/Library/Logs/orca-minimal-updater.log`.
+- After an automatic rebase, the local `feat/minimal-ui*` branches are behind the force-pushed remote. Before
+  working on them, run `git fetch origin && git reset --keep origin/feat/minimal-ui-config` (with no local changes).
+
+## Manual build and install (Amp orb)
 
 The user wants builds done in the cloud and only downloaded locally.
 

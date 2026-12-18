@@ -1,0 +1,98 @@
+name: Fork Minimal Build
+
+# Fork-only (tokensflow/orca): every push to feat/minimal-ui-config builds an unsigned side-by-side
+# "Orca Minimal.app" for macOS arm64 and publishes it as a prerelease. The local updater
+# (scripts/fork/orca-minimal-update.sh) installs the newest one. Upstream never runs this.
+
+on:
+  push:
+    branches: [feat/minimal-ui-config]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: fork-minimal-build
+  cancel-in-progress: true
+
+env:
+  RELEASE_PREFIX: minimal-auto-
+  RELEASE_KEEP: 5
+
+jobs:
+  build:
+    if: github.repository == 'tokensflow/orca'
+    runs-on: macos-15
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup-pnpm
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: package.json
+          package-manager-cache: false
+
+      - name: Install dependencies
+        run: |
+          pnpm install --frozen-lockfile
+          if [ -d mobile ]; then pnpm -C mobile install --frozen-lockfile; fi
+
+      # Fast gate: a rebase that breaks the fork should fail here, not ship.
+      - name: Typecheck and fork tests
+        run: |
+          pnpm run tc:web
+          pnpm exec vitest run src/renderer/src/minimal/
+
+      - name: Build app
+        env:
+          ORCA_BACKGROUND_LAUNCH: '1'
+        run: |
+          export CPLUS_INCLUDE_PATH="$(xcrun --show-sdk-path)/usr/include/c++/v1"
+          pnpm run build:desktop:assets
+          pnpm run build:native
+          pnpm run ensure:electron-runtime
+          COMMIT="$(git rev-parse --short=12 HEAD)"
+          BASE_VER="$(node -p "require('./package.json').version")"
+          echo "COMMIT=$COMMIT" >>"$GITHUB_ENV"
+          ORCA_BUILD_COMMIT="$COMMIT" ORCA_LOCAL_BUILD_VERSION="${BASE_VER}-local.$(date +%s)000.${COMMIT}" \
+            pnpm exec electron-builder --config config/electron-builder.config.cjs --mac --arm64 --dir --publish never
+
+      - name: Package side-by-side bundle
+        run: |
+          STAGE="$RUNNER_TEMP/stage"
+          mkdir -p "$STAGE"
+          APP="$STAGE/Orca Minimal.app"
+          cp -R dist/mac-arm64/Orca.app "$APP"
+          PLIST="$APP/Contents/Info.plist"
+          /usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier com.stablyai.orca.local" "$PLIST"
+          /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName Orca Minimal" "$PLIST" 2>/dev/null ||
+            /usr/libexec/PlistBuddy -c "Add :CFBundleDisplayName string Orca Minimal" "$PLIST"
+          # CFBundleName stays "Orca": Electron finds "Orca Helper.app" by it.
+          xattr -cr "$APP"
+          codesign --force --deep --sign - "$APP"
+          codesign --verify --deep --strict "$APP"
+          ZIP="Orca-Minimal-arm64-${COMMIT}.zip"
+          ditto -c -k --sequesterRsrc --keepParent "$APP" "$STAGE/$ZIP"
+          (cd "$STAGE" && shasum -a 256 "$ZIP" >"$ZIP.sha256")
+          echo "STAGE=$STAGE" >>"$GITHUB_ENV"
+          echo "ZIP=$ZIP" >>"$GITHUB_ENV"
+
+      - name: Publish prerelease and prune old ones
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="${RELEASE_PREFIX}${COMMIT}"
+          gh release delete "$TAG" --repo "$GITHUB_REPOSITORY" --yes --cleanup-tag 2>/dev/null || true
+          gh release create "$TAG" "$STAGE/$ZIP" "$STAGE/$ZIP.sha256" \
+            --repo "$GITHUB_REPOSITORY" --prerelease --target "$GITHUB_SHA" \
+            --title "Orca Minimal auto (${COMMIT})" \
+            --notes "Automatic macOS arm64 build of feat/minimal-ui-config@${GITHUB_SHA}."
+          gh release list --repo "$GITHUB_REPOSITORY" --limit 100 --json tagName,createdAt \
+            --jq "map(select(.tagName | startswith(\"$RELEASE_PREFIX\"))) | sort_by(.createdAt) | reverse | .[$RELEASE_KEEP:] | .[].tagName" |
+            while read -r old; do gh release delete "$old" --repo "$GITHUB_REPOSITORY" --yes --cleanup-tag; done
