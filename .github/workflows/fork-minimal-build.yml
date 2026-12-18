@@ -1,8 +1,9 @@
 name: Fork Minimal Build
 
 # Fork-only (tokensflow/orca): every push to feat/minimal-ui-config builds an unsigned side-by-side
-# "Orca Minimal.app" for macOS arm64 and publishes it as a prerelease. The local updater
-# (scripts/fork/orca-minimal-update.sh) installs the newest one. Upstream never runs this.
+# "Orca Minimal.app" for macOS arm64 and uploads it as a run artifact. The local updater
+# (scripts/fork/orca-minimal-update.sh) installs the newest successful run's artifact. Artifacts need
+# no write token: GITHUB_TOKEN was refused (403) when creating release tags. Upstream never runs this.
 
 on:
   push:
@@ -10,15 +11,11 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: fork-minimal-build
   cancel-in-progress: true
-
-env:
-  RELEASE_PREFIX: minimal-auto-
-  RELEASE_KEEP: 5
 
 jobs:
   build:
@@ -83,16 +80,13 @@ jobs:
           echo "STAGE=$STAGE" >>"$GITHUB_ENV"
           echo "ZIP=$ZIP" >>"$GITHUB_ENV"
 
-      - name: Publish prerelease and prune old ones
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          TAG="${RELEASE_PREFIX}${COMMIT}"
-          gh release delete "$TAG" --repo "$GITHUB_REPOSITORY" --yes --cleanup-tag 2>/dev/null || true
-          gh release create "$TAG" "$STAGE/$ZIP" "$STAGE/$ZIP.sha256" \
-            --repo "$GITHUB_REPOSITORY" --prerelease --target "$GITHUB_SHA" \
-            --title "Orca Minimal auto (${COMMIT})" \
-            --notes "Automatic macOS arm64 build of feat/minimal-ui-config@${GITHUB_SHA}."
-          gh release list --repo "$GITHUB_REPOSITORY" --limit 100 --json tagName,createdAt \
-            --jq "map(select(.tagName | startswith(\"$RELEASE_PREFIX\"))) | sort_by(.createdAt) | reverse | .[$RELEASE_KEEP:] | .[].tagName" |
-            while read -r old; do gh release delete "$old" --repo "$GITHUB_REPOSITORY" --yes --cleanup-tag; done
+      - name: Upload app
+        uses: actions/upload-artifact@v7
+        with:
+          name: orca-minimal-arm64-${{ env.COMMIT }}
+          path: |
+            ${{ env.STAGE }}/${{ env.ZIP }}
+            ${{ env.STAGE }}/${{ env.ZIP }}.sha256
+          retention-days: 30
+          compression-level: 0
+          if-no-files-found: error
