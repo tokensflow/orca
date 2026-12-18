@@ -2,9 +2,9 @@
 # Orca Minimal updater (tokensflow/orca fork only). The Mac only downloads and installs.
 #
 # The cloud does the rest: a scheduled Amp thread rebases the fork onto upstream daily and
-# fork-minimal-build.yml publishes a minimal-auto-* release.
+# fork-minimal-build.yml uploads the built app as an artifact of each successful run.
 #
-#   install  Install the newest minimal-auto-* release into /Applications/Orca Minimal.app,
+#   install  Install the newest successful build into /Applications/Orca Minimal.app,
 #            and notify once when the latest cloud build failed. (What launchd runs.)
 #   setup    Install the launchd job. uninstall removes it. status prints the current state.
 set -euo pipefail
@@ -14,7 +14,8 @@ CONFIG_FILE="$HOME/.config/orca-minimal-updater.env"
 [ -f "$CONFIG_FILE" ] && . "$CONFIG_FILE"
 
 FORK_REPO="tokensflow/orca"
-RELEASE_PREFIX="minimal-auto-"
+BUILD_WORKFLOW="fork-minimal-build.yml"
+BUILD_BRANCH="feat/minimal-ui-config"
 APP="/Applications/Orca Minimal.app"
 STATE_DIR="$HOME/Library/Application Support/orca-minimal-updater"
 LABEL="com.tokensflow.orca-minimal-updater"
@@ -76,15 +77,20 @@ ask_to_restart() {
   [[ "$answer" == *"现在更新"* ]]
 }
 
+latest_build() {
+  gh run list --repo "$FORK_REPO" --workflow "$BUILD_WORKFLOW" --branch "$BUILD_BRANCH" --status success \
+    --limit 1 --json databaseId,headSha --jq '.[0] | "\(.databaseId) \(.headSha[0:12])" // empty'
+}
+
 do_install() {
-  local tag
-  tag="$(gh release list --repo "$FORK_REPO" --limit 30 --json tagName,createdAt \
-    --jq "map(select(.tagName | startswith(\"$RELEASE_PREFIX\"))) | sort_by(.createdAt) | last | .tagName // empty")"
-  if [ -z "$tag" ]; then
-    log "install: no $RELEASE_PREFIX release yet"
+  local build
+  build="$(latest_build)"
+  if [ -z "$build" ]; then
+    log "install: no successful build yet"
     return
   fi
-  local commit="${tag#"$RELEASE_PREFIX"}"
+  local run_id="${build%% *}" commit="${build#* }"
+  local tag="build-$commit"
   if [ "$(installed_commit)" = "$commit" ]; then
     log "install: $commit already installed"
     return
@@ -92,15 +98,18 @@ do_install() {
 
   local dir="$STATE_DIR/downloads/$tag"
   if [ ! -f "$dir/verified" ]; then
-    log "install: downloading $tag"
+    log "install: downloading run $run_id ($commit)"
     rm -rf "$dir" && mkdir -p "$dir"
-    if ! gh release download "$tag" --repo "$FORK_REPO" --dir "$dir" --pattern '*.zip' --pattern '*.sha256' ||
-      ! (cd "$dir" && shasum -a 256 -c ./*.sha256 >>"$LOG" 2>&1) ||
-      ! ditto -x -k "$dir"/*.zip "$dir/unz"; then
-      log "install: download or checksum failed for $tag"
+    local sum
+    if ! gh run download "$run_id" --repo "$FORK_REPO" --dir "$dir/artifact" ||
+      ! sum="$(find "$dir/artifact" -name '*.zip.sha256' | head -1)" || [ -z "$sum" ] ||
+      ! (cd "$(dirname "$sum")" && shasum -a 256 -c "$(basename "$sum")" >>"$LOG" 2>&1) ||
+      ! ditto -x -k "${sum%.sha256}" "$dir/unz"; then
+      log "install: download or checksum failed for run $run_id"
       rm -rf "$dir"
       return 1
     fi
+    rm -rf "$dir/artifact"
     touch "$dir/verified"
   fi
 
@@ -188,8 +197,7 @@ do_uninstall() {
 
 do_status() {
   echo "installed commit: $(installed_commit)"
-  echo "latest release:   $(gh release list --repo "$FORK_REPO" --limit 30 --json tagName,createdAt \
-    --jq "map(select(.tagName | startswith(\"$RELEASE_PREFIX\"))) | sort_by(.createdAt) | last | .tagName // \"none\"")"
+  echo "latest good build: $(latest_build)"
   echo "latest build:     $(gh run list --repo "$FORK_REPO" --workflow fork-minimal-build.yml --limit 1 \
     --json status,conclusion,headSha,url --jq '.[0] | "\(.status) \(.conclusion // "") \(.headSha[0:12]) \(.url)"' 2>/dev/null)"
   launchctl print "gui/$(id -u)/$LABEL" >/dev/null 2>&1 && echo "launchd job:      loaded" || echo "launchd job:      not loaded"

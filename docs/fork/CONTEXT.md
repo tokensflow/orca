@@ -94,10 +94,14 @@ Sync and build run in the cloud. The Mac only downloads and installs.
   moved, and unsnoozes the thread when it needs a decision. Change or pause the schedule by talking to that thread.
 - [`.github/workflows/fork-minimal-build.yml`](../../.github/workflows/fork-minimal-build.yml): every push to
   `feat/minimal-ui-config` runs typecheck and the fork tests on a free `macos-15` runner, builds the side-by-side
-  app, and publishes prerelease `minimal-auto-<commit12>` with a `.sha256`. It keeps the newest 5.
+  app, and uploads it with a `.sha256` as the run artifact `orca-minimal-arm64-<commit12>` (kept 30 days). It does
+  not create releases: `GITHUB_TOKEN` got HTTP 403 creating release tags.
+- Someone or something outside this machine disabled workflows in `tokensflow/orca` on 2026-12-18 (Fork Minimal
+  Build twice, plus Warm shared CI platform caches and Rust native checks). The daily Amp run re-enables Fork
+  Minimal Build if it finds it disabled and reports it.
 - [`scripts/fork/orca-minimal-update.sh`](../../scripts/fork/orca-minimal-update.sh), run by launchd
-  (`com.tokensflow.orca-minimal-updater`) daily at 10:00, 14:00 and 19:00: downloads the newest `minimal-auto-*`
-  release, checks its SHA-256, and installs it. If Orca Minimal is running it asks once whether to restart now;
+  (`com.tokensflow.orca-minimal-updater`) daily at 10:00, 14:00 and 19:00: downloads the newest successful build's
+  artifact, checks its SHA-256, and installs it. If Orca Minimal is running it asks once whether to restart now;
   otherwise it installs at a later check when the app is closed. The previous build is kept as `previous.app` in
   `~/Library/Application Support/orca-minimal-updater/`. It also notifies once when the latest sync or build failed.
   `status` shows everything; `setup` / `uninstall` manage the job. Log: `~/Library/Logs/orca-minimal-updater.log`.
