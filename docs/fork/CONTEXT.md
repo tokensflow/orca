@@ -85,22 +85,28 @@ What the maintainer changed after merging #71041 (commit `b40ba65d3`), so do thi
 
 ## Automatic updates
 
+Everything runs in the cloud. The Mac only downloads and installs.
+
+- [`.github/workflows/fork-upstream-sync.yml`](../../.github/workflows/fork-upstream-sync.yml), daily at 01:00 UTC
+  (09:00 Beijing) and on manual dispatch: if upstream `main` moved, rebases `feat/minimal-ui` and then
+  `feat/minimal-ui-config`, and pushes `main` plus both branches atomically with `--force-with-lease`. It pushes
+  with the write deploy key `fork-upstream-sync` (secret `FORK_SYNC_DEPLOY_KEY`), because `GITHUB_TOKEN` can neither
+  push upstream's workflow changes nor trigger the build. On a conflict the run fails and its summary lists the
+  files; resolve it by hand or in an agent thread, then push.
+- Scheduled workflows only run from the default branch, so the fork's **default branch is `feat/minimal-ui-config`**.
 - [`.github/workflows/fork-minimal-build.yml`](../../.github/workflows/fork-minimal-build.yml): every push to
-  `feat/minimal-ui-config` runs typecheck and the fork tests on a free GitHub `macos-15` runner, builds the
-  side-by-side app, and publishes prerelease `minimal-auto-<commit12>` with a `.sha256`. It keeps the newest 5.
-- [`scripts/fork/orca-minimal-update.sh`](../../scripts/fork/orca-minimal-update.sh), run by launchd daily at 09:00 (sync and install) and 10:00 (install check)
-  (`com.tokensflow.orca-minimal-updater`):
-  - `sync`: if upstream `main` moved, rebases `feat/minimal-ui` and then `feat/minimal-ui-config` in a detached
-    worktree under `~/Library/Application Support/orca-minimal-updater/`, and pushes `main` plus both branches
-    atomically with `--force-with-lease`. That push starts the build. On a conflict it starts one Amp orb per
-    upstream commit to resolve it (`AMP_RESOLVE=0` in `~/.config/orca-minimal-updater.env` turns that off).
-  - `install`: downloads the newest `minimal-auto-*` release, checks its SHA-256, and installs it. If Orca Minimal
-    is running it asks once whether to restart now; otherwise it installs the next time the app is closed. The
-    previous build is kept as `previous.app` in the state folder.
-  - `status` shows the installed commit, latest release and latest build. `setup` / `uninstall` manage the job.
-  - Log: `~/Library/Logs/orca-minimal-updater.log`.
-- After an automatic rebase, the local `feat/minimal-ui*` branches are behind the force-pushed remote. Before
-  working on them, run `git fetch origin && git reset --keep origin/feat/minimal-ui-config` (with no local changes).
+  `feat/minimal-ui-config` runs typecheck and the fork tests on a free `macos-15` runner, builds the side-by-side
+  app, and publishes prerelease `minimal-auto-<commit12>` with a `.sha256`. It keeps the newest 5.
+- [`scripts/fork/orca-minimal-update.sh`](../../scripts/fork/orca-minimal-update.sh), run by launchd
+  (`com.tokensflow.orca-minimal-updater`) daily at 10:00, 14:00 and 19:00: downloads the newest `minimal-auto-*`
+  release, checks its SHA-256, and installs it. If Orca Minimal is running it asks once whether to restart now;
+  otherwise it installs at a later check when the app is closed. The previous build is kept as `previous.app` in
+  `~/Library/Application Support/orca-minimal-updater/`. It also notifies once when the latest sync or build failed.
+  `status` shows everything; `setup` / `uninstall` manage the job. Log: `~/Library/Logs/orca-minimal-updater.log`.
+- After a cloud rebase, local `feat/minimal-ui*` branches are behind the force-pushed remote. Before working on
+  them, run `git fetch origin +refs/heads/feat/minimal-ui-config:refs/remotes/origin/feat/minimal-ui-config` and
+  `git reset --keep origin/feat/minimal-ui-config` (with no local changes). This clone's `origin` only tracks `main`
+  by default, so always fetch fork branches with explicit refspecs.
 
 ## Manual build and install (Amp orb)
 
