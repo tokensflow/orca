@@ -1,0 +1,96 @@
+name: Fork Upstream Sync
+
+# Fork-only (tokensflow/orca). Daily: rebase feat/minimal-ui onto stablyai/orca main, then
+# feat/minimal-ui-config onto it, and push main plus both branches atomically with leases.
+# The push uses a write deploy key (secret FORK_SYNC_DEPLOY_KEY) because GITHUB_TOKEN can neither
+# push upstream's workflow-file changes nor trigger other workflows. Its push of
+# feat/minimal-ui-config starts fork-minimal-build.yml. A rebase conflict fails this run, which
+# GitHub emails about; the Mac updater also shows a notification. Scheduled runs need this file on
+# the default branch, so the fork's default branch is feat/minimal-ui-config.
+
+on:
+  schedule:
+    # 01:00 UTC = 09:00 Beijing.
+    - cron: '0 1 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fork-upstream-sync
+  cancel-in-progress: false
+
+env:
+  BASE_BRANCH: feat/minimal-ui
+  CONFIG_BRANCH: feat/minimal-ui-config
+
+jobs:
+  sync:
+    if: github.repository == 'tokensflow/orca'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ env.CONFIG_BRANCH }}
+          fetch-depth: 0
+          filter: blob:none
+          ssh-key: ${{ secrets.FORK_SYNC_DEPLOY_KEY }}
+
+      - name: Rebase and push
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name 'fork-upstream-sync'
+          git config user.email 'fork-upstream-sync@users.noreply.github.com'
+          git remote add upstream https://github.com/stablyai/orca.git
+          git fetch -q upstream +refs/heads/main:refs/remotes/upstream/main
+          git fetch -q origin +refs/heads/main:refs/remotes/origin/main \
+            "+refs/heads/$BASE_BRANCH:refs/remotes/origin/$BASE_BRANCH" \
+            "+refs/heads/$CONFIG_BRANCH:refs/remotes/origin/$CONFIG_BRANCH"
+          upstream="$(git rev-parse upstream/main)"
+          base="$(git rev-parse "origin/$BASE_BRANCH")"
+          cfg="$(git rev-parse "origin/$CONFIG_BRANCH")"
+
+          if git merge-base --is-ancestor "$upstream" "$base"; then
+            echo "$BASE_BRANCH already contains upstream ${upstream:0:9}; nothing to do." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          conflict() {
+            git rebase --abort || true
+            {
+              echo "### Rebase conflict"
+              echo "Rebasing **$1** onto upstream \`${upstream:0:9}\` conflicts in:"
+              echo '```'
+              printf '%s\n' "$2"
+              echo '```'
+              echo "Resolve it by hand or in an agent thread: rebase per docs/fork/CONTEXT.md, then push."
+            } >>"$GITHUB_STEP_SUMMARY"
+            echo "::error::Rebase of $1 onto upstream ${upstream:0:9} conflicts"
+            exit 1
+          }
+
+          git checkout -q --detach "$base"
+          if ! git rebase -q "$upstream" >rebase.log 2>&1; then
+            conflict "$BASE_BRANCH" "$(git diff --name-only --diff-filter=U)"
+          fi
+          new_base="$(git rev-parse HEAD)"
+
+          git checkout -q --detach "$cfg"
+          if ! git rebase -q --onto "$new_base" "$base" >rebase.log 2>&1; then
+            conflict "$CONFIG_BRANCH" "$(git diff --name-only --diff-filter=U)"
+          fi
+          new_cfg="$(git rev-parse HEAD)"
+
+          git push -q --atomic origin \
+            "$upstream:refs/heads/main" \
+            "--force-with-lease=refs/heads/$BASE_BRANCH:$base" "$new_base:refs/heads/$BASE_BRANCH" \
+            "--force-with-lease=refs/heads/$CONFIG_BRANCH:$cfg" "$new_cfg:refs/heads/$CONFIG_BRANCH"
+          {
+            echo "Synced to upstream \`${upstream:0:9}\`."
+            echo "- main → \`${upstream:0:9}\`"
+            echo "- $BASE_BRANCH → \`${new_base:0:9}\`"
+            echo "- $CONFIG_BRANCH → \`${new_cfg:0:9}\` (starts Fork Minimal Build)"
+          } | tee -a "$GITHUB_STEP_SUMMARY"

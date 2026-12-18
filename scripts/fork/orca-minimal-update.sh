@@ -1,31 +1,22 @@
 #!/bin/bash
-# Orca Minimal auto-updater (tokensflow/orca fork only).
+# Orca Minimal updater (tokensflow/orca fork only). The Mac only downloads and installs.
 #
-#   sync     Rebase the fork branches onto upstream/main and push them. The push of
-#            feat/minimal-ui-config makes GitHub Actions (fork-minimal-build.yml) build a release.
-#            On a rebase conflict, start an Amp orb to resolve it (once per upstream commit).
-#   install  Install the newest minimal-auto-* release into /Applications/Orca Minimal.app.
-#   run      sync (at most once a day), then install. launchd runs it daily at 09:00 and again
-#            at 10:00, so the release the 09:00 sync started (about 30 min to build) installs the same day.
+# The cloud does the rest: fork-upstream-sync.yml rebases the fork onto upstream daily and
+# fork-minimal-build.yml publishes a minimal-auto-* release.
+#
+#   install  Install the newest minimal-auto-* release into /Applications/Orca Minimal.app,
+#            and notify once when the latest cloud sync or build failed. (What launchd runs.)
 #   setup    Install the launchd job. uninstall removes it. status prints the current state.
-#
-# Settings (env or ~/.config/orca-minimal-updater.env): ORCA_REPO, AMP_RESOLVE=0 to never start Amp.
 set -euo pipefail
 
 CONFIG_FILE="$HOME/.config/orca-minimal-updater.env"
 # shellcheck disable=SC1090
 [ -f "$CONFIG_FILE" ] && . "$CONFIG_FILE"
 
-ORCA_REPO="${ORCA_REPO:-$HOME/code/orca}"
-AMP_RESOLVE="${AMP_RESOLVE:-1}"
 FORK_REPO="tokensflow/orca"
-FORK_PUSH_URL="git@github.com:tokensflow/orca.git"
-BASE_BRANCH="feat/minimal-ui"
-CONFIG_BRANCH="feat/minimal-ui-config"
 RELEASE_PREFIX="minimal-auto-"
 APP="/Applications/Orca Minimal.app"
 STATE_DIR="$HOME/Library/Application Support/orca-minimal-updater"
-WORKTREE="$STATE_DIR/rebase-worktree"
 LABEL="com.tokensflow.orca-minimal-updater"
 PLIST="$HOME/Library/LaunchAgents/$LABEL.plist"
 LOG="$HOME/Library/Logs/orca-minimal-updater.log"
@@ -40,7 +31,6 @@ notify() {
 }
 state_get() { cat "$STATE_DIR/$1" 2>/dev/null || true; }
 state_set() { printf '%s' "$2" >"$STATE_DIR/$1"; }
-g() { git -C "$ORCA_REPO" "$@"; }
 
 acquire_lock() {
   if ! mkdir "$STATE_DIR/lock" 2>/dev/null; then
@@ -55,102 +45,24 @@ acquire_lock() {
   trap 'rm -rf "$STATE_DIR/lock"' EXIT
 }
 
-# ---------- sync ----------
+# ---------- cloud health ----------
 
-start_amp_resolver() {
-  local upstream_sha="$1"
-  if [ "$AMP_RESOLVE" != "1" ]; then
-    notify "需要手动解决冲突" "上游 ${upstream_sha:0:9} 与极简分支 rebase 冲突"
-    return
-  fi
-  if [ "$(state_get amp-started-for)" = "$upstream_sha" ]; then
-    log "Amp resolver already started for $upstream_sha"
-    return
-  fi
-  local brief
-  brief="Repo tokensflow/orca. Read docs/fork/CONTEXT.md on branch ${CONFIG_BRANCH} first and follow its thin-fork rules.
-An automatic rebase hit conflicts. Do this:
-1. Rebase ${BASE_BRANCH} (currently origin/${BASE_BRANCH}) onto upstream stablyai/orca main at ${upstream_sha}. Resolve conflicts keeping upstream's code and re-applying the fork's one-line guards. Drop local commits whose fix upstream already merged (compare with the upstream PR's final diff).
-2. Rebase ${CONFIG_BRANCH} onto the new ${BASE_BRANCH}.
-3. Run oxfmt/oxlint on changed files, pnpm run tc:web, and pnpm exec vitest run src/renderer/src/minimal/ (exact paths only, never the full suite).
-4. Push ${BASE_BRANCH} and ${CONFIG_BRANCH} to origin with --force-with-lease, and fast-forward origin/main to upstream main. Never push to stablyai/orca.
-Pushing ${CONFIG_BRANCH} triggers the fork-minimal-build workflow, which publishes the release; you do not need to build.
-Report: new head SHAs, which commits were dropped, and how each conflict was resolved."
-  local url
-  if url="$(cd "$ORCA_REPO" && timeout 180 amp -ox "$brief" 2>>"$LOG" | tail -1)"; then
-    state_set amp-started-for "$upstream_sha"
-    log "started Amp resolver: $url"
-    notify "上游更新有冲突，已交给 Amp 处理" "$url"
-  else
-    log "failed to start Amp resolver"
-    notify "需要手动解决冲突" "启动 Amp 失败，上游 ${upstream_sha:0:9}"
-  fi
-}
-
-do_sync() {
-  if [ "${1:-}" = "daily" ] && [ "$(state_get last-sync-day)" = "$(date +%F)" ]; then
-    log "sync: already synced today"
-    return
-  fi
-  log "sync: fetching"
-  # Functions run under `||` lose set -e, so every step that matters checks itself.
-  # Explicit refspecs: this clone only tracks origin/main, so a bare branch name would leave
-  # origin/feat/* stale and the rebase would replay old upstream history.
-  g fetch -q upstream +refs/heads/main:refs/remotes/upstream/main || { log "sync: fetch upstream failed"; return 1; }
-  g fetch -q origin +refs/heads/main:refs/remotes/origin/main \
-    "+refs/heads/$BASE_BRANCH:refs/remotes/origin/$BASE_BRANCH" \
-    "+refs/heads/$CONFIG_BRANCH:refs/remotes/origin/$CONFIG_BRANCH" || { log "sync: fetch origin failed"; return 1; }
-  local upstream base cfg
-  upstream="$(g rev-parse upstream/main)"
-  base="$(g rev-parse "origin/$BASE_BRANCH")"
-  cfg="$(g rev-parse "origin/$CONFIG_BRANCH")"
-
-  state_set last-sync-day "$(date +%F)"
-  if g merge-base --is-ancestor "$upstream" "$base"; then
-    log "sync: $BASE_BRANCH already contains upstream ${upstream:0:9}"
-    return
-  fi
-
-  if [ ! -e "$WORKTREE/.git" ]; then
-    g worktree prune
-    g worktree add -q --detach "$WORKTREE" "$base" || return 1
-  fi
-  local wt=(git -C "$WORKTREE")
-  "${wt[@]}" rebase --abort >/dev/null 2>&1 || true
-  "${wt[@]}" checkout -q --detach --force "$base" || return 1
-
-  log "sync: rebasing $BASE_BRANCH onto ${upstream:0:9}"
-  if ! "${wt[@]}" rebase -q "$upstream" >>"$LOG" 2>&1; then
-    "${wt[@]}" rebase --abort || true
-    log "sync: conflict rebasing $BASE_BRANCH"
-    start_amp_resolver "$upstream"
-    return
-  fi
-  local new_base
-  new_base="$("${wt[@]}" rev-parse HEAD)"
-
-  "${wt[@]}" checkout -q --detach --force "$cfg" || return 1
-  if ! "${wt[@]}" rebase -q --onto "$new_base" "$base" >>"$LOG" 2>&1; then
-    "${wt[@]}" rebase --abort || true
-    log "sync: conflict rebasing $CONFIG_BRANCH"
-    start_amp_resolver "$upstream"
-    return
-  fi
-  local new_cfg
-  new_cfg="$("${wt[@]}" rev-parse HEAD)"
-
-  log "sync: pushing main=${upstream:0:9} $BASE_BRANCH=${new_base:0:9} $CONFIG_BRANCH=${new_cfg:0:9}"
-  if ! g push -q --atomic "$FORK_PUSH_URL" \
-    "$upstream:refs/heads/main" \
-    "--force-with-lease=refs/heads/$BASE_BRANCH:$base" "$new_base:refs/heads/$BASE_BRANCH" \
-    "--force-with-lease=refs/heads/$CONFIG_BRANCH:$cfg" "$new_cfg:refs/heads/$CONFIG_BRANCH" >>"$LOG" 2>&1; then
-    log "sync: push failed"
-    notify "同步失败" "推送到 tokensflow/orca 失败，详见日志"
-    return 1
-  fi
-  g fetch -q origin "+refs/heads/$BASE_BRANCH:refs/remotes/origin/$BASE_BRANCH" \
-    "+refs/heads/$CONFIG_BRANCH:refs/remotes/origin/$CONFIG_BRANCH" || true
-  notify "已同步上游 ${upstream:0:9}" "云端正在编译新版本，完成后会自动安装"
+notify_cloud_failures() {
+  local wf run
+  for wf in fork-upstream-sync.yml fork-minimal-build.yml; do
+    run="$(gh run list --repo "$FORK_REPO" --workflow "$wf" --limit 1 \
+      --json databaseId,conclusion,url --jq '.[0] | select(.conclusion == "failure") | "\(.databaseId) \(.url)"' 2>/dev/null || true)"
+    [ -z "$run" ] && continue
+    if [ "$(state_get "failed-$wf")" != "${run%% *}" ]; then
+      state_set "failed-$wf" "${run%% *}"
+      log "cloud: $wf failed: ${run#* }"
+      if [ "$wf" = fork-upstream-sync.yml ]; then
+        notify "上游同步有冲突" "需要手动或交给 Agent 处理：${run#* }"
+      else
+        notify "云端编译失败" "${run#* }"
+      fi
+    fi
+  done
 }
 
 # ---------- install ----------
@@ -247,11 +159,12 @@ do_setup() {
 <plist version="1.0">
 <dict>
   <key>Label</key><string>$LABEL</string>
-  <key>ProgramArguments</key><array><string>$bin</string><string>run</string></array>
+  <key>ProgramArguments</key><array><string>$bin</string><string>install</string></array>
   <key>StartCalendarInterval</key>
   <array>
-    <dict><key>Hour</key><integer>9</integer><key>Minute</key><integer>0</integer></dict>
     <dict><key>Hour</key><integer>10</integer><key>Minute</key><integer>0</integer></dict>
+    <dict><key>Hour</key><integer>14</integer><key>Minute</key><integer>0</integer></dict>
+    <dict><key>Hour</key><integer>19</integer><key>Minute</key><integer>0</integer></dict>
   </array>
   <key>RunAtLoad</key><false/>
   <key>StandardOutPath</key><string>$LOG</string>
@@ -259,7 +172,6 @@ do_setup() {
   <key>EnvironmentVariables</key>
   <dict>
     <key>PATH</key><string>$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
-    <key>ORCA_REPO</key><string>$ORCA_REPO</string>
     <key>HTTPS_PROXY</key><string>${HTTPS_PROXY:-}</string>
     <key>HTTP_PROXY</key><string>${HTTP_PROXY:-}</string>
     <key>NO_PROXY</key><string>${NO_PROXY:-}</string>
@@ -269,7 +181,7 @@ do_setup() {
 PLISTEOF
   launchctl bootout "gui/$(id -u)/$LABEL" 2>/dev/null || true
   launchctl bootstrap "gui/$(id -u)" "$PLIST"
-  echo "Installed $LABEL (daily 09:00 sync, 09:00 and 10:00 install check). Log: $LOG"
+  echo "Installed $LABEL (install check daily at 10:00, 14:00, 19:00). Log: $LOG"
 }
 
 do_uninstall() {
@@ -282,22 +194,22 @@ do_status() {
   echo "installed commit: $(installed_commit)"
   echo "latest release:   $(gh release list --repo "$FORK_REPO" --limit 30 --json tagName,createdAt \
     --jq "map(select(.tagName | startswith(\"$RELEASE_PREFIX\"))) | sort_by(.createdAt) | last | .tagName // \"none\"")"
+  echo "latest sync:      $(gh run list --repo "$FORK_REPO" --workflow fork-upstream-sync.yml --limit 1 \
+    --json status,conclusion,createdAt,url --jq '.[0] | "\(.status) \(.conclusion // "") \(.createdAt) \(.url)"' 2>/dev/null)"
   echo "latest build:     $(gh run list --repo "$FORK_REPO" --workflow fork-minimal-build.yml --limit 1 \
     --json status,conclusion,headSha,url --jq '.[0] | "\(.status) \(.conclusion // "") \(.headSha[0:12]) \(.url)"' 2>/dev/null)"
   launchctl print "gui/$(id -u)/$LABEL" >/dev/null 2>&1 && echo "launchd job:      loaded" || echo "launchd job:      not loaded"
   echo "log:              $LOG"
 }
 
-case "${1:-run}" in
-  sync) acquire_lock; do_sync ;;
-  install) acquire_lock; do_install ;;
-  run)
+case "${1:-install}" in
+  install | run)
     acquire_lock
-    do_sync daily || log "sync failed"
+    notify_cloud_failures
     do_install || log "install failed"
     ;;
   setup) do_setup ;;
   uninstall) do_uninstall ;;
   status) do_status ;;
-  *) echo "usage: $0 [run|sync|install|setup|uninstall|status]" >&2; exit 2 ;;
+  *) echo "usage: $0 [install|setup|uninstall|status]" >&2; exit 2 ;;
 esac
