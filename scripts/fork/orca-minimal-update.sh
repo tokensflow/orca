@@ -1,11 +1,11 @@
 #!/bin/bash
 # Orca Minimal updater (tokensflow/orca fork only). The Mac only downloads and installs.
 #
-# The cloud does the rest: fork-upstream-sync.yml rebases the fork onto upstream daily and
+# The cloud does the rest: a scheduled Amp thread rebases the fork onto upstream daily and
 # fork-minimal-build.yml publishes a minimal-auto-* release.
 #
 #   install  Install the newest minimal-auto-* release into /Applications/Orca Minimal.app,
-#            and notify once when the latest cloud sync or build failed. (What launchd runs.)
+#            and notify once when the latest cloud build failed. (What launchd runs.)
 #   setup    Install the launchd job. uninstall removes it. status prints the current state.
 set -euo pipefail
 
@@ -49,18 +49,14 @@ acquire_lock() {
 
 notify_cloud_failures() {
   local wf run
-  for wf in fork-upstream-sync.yml fork-minimal-build.yml; do
+  for wf in fork-minimal-build.yml; do
     run="$(gh run list --repo "$FORK_REPO" --workflow "$wf" --limit 1 \
       --json databaseId,conclusion,url --jq '.[0] | select(.conclusion == "failure") | "\(.databaseId) \(.url)"' 2>/dev/null || true)"
     [ -z "$run" ] && continue
     if [ "$(state_get "failed-$wf")" != "${run%% *}" ]; then
       state_set "failed-$wf" "${run%% *}"
       log "cloud: $wf failed: ${run#* }"
-      if [ "$wf" = fork-upstream-sync.yml ]; then
-        notify "上游同步有冲突" "需要手动或交给 Agent 处理：${run#* }"
-      else
-        notify "云端编译失败" "${run#* }"
-      fi
+      notify "云端编译失败" "${run#* }"
     fi
   done
 }
@@ -194,8 +190,6 @@ do_status() {
   echo "installed commit: $(installed_commit)"
   echo "latest release:   $(gh release list --repo "$FORK_REPO" --limit 30 --json tagName,createdAt \
     --jq "map(select(.tagName | startswith(\"$RELEASE_PREFIX\"))) | sort_by(.createdAt) | last | .tagName // \"none\"")"
-  echo "latest sync:      $(gh run list --repo "$FORK_REPO" --workflow fork-upstream-sync.yml --limit 1 \
-    --json status,conclusion,createdAt,url --jq '.[0] | "\(.status) \(.conclusion // "") \(.createdAt) \(.url)"' 2>/dev/null)"
   echo "latest build:     $(gh run list --repo "$FORK_REPO" --workflow fork-minimal-build.yml --limit 1 \
     --json status,conclusion,headSha,url --jq '.[0] | "\(.status) \(.conclusion // "") \(.headSha[0:12]) \(.url)"' 2>/dev/null)"
   launchctl print "gui/$(id -u)/$LABEL" >/dev/null 2>&1 && echo "launchd job:      loaded" || echo "launchd job:      not loaded"

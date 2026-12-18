@@ -85,15 +85,13 @@ What the maintainer changed after merging #71041 (commit `b40ba65d3`), so do thi
 
 ## Automatic updates
 
-Everything runs in the cloud. The Mac only downloads and installs.
+Sync and build run in the cloud. The Mac only downloads and installs.
 
-- [`.github/workflows/fork-upstream-sync.yml`](../../.github/workflows/fork-upstream-sync.yml), daily at 01:00 UTC
-  (09:00 Beijing) and on manual dispatch: if upstream `main` moved, rebases `feat/minimal-ui` and then
-  `feat/minimal-ui-config`, and pushes `main` plus both branches atomically with `--force-with-lease`. It pushes
-  with the write deploy key `fork-upstream-sync` (secret `FORK_SYNC_DEPLOY_KEY`), because `GITHUB_TOKEN` can neither
-  push upstream's workflow changes nor trigger the build. On a conflict the run fails and its summary lists the
-  files; resolve it by hand or in an agent thread, then push.
-- Scheduled workflows only run from the default branch, so the fork's **default branch is `feat/minimal-ui-config`**.
+- Amp thread [T-01a28731](https://ampcode.com/threads/T-01a28731-1d54-763d-a2d9-47e3c528764e) has a daily
+  automation (09:00 Asia/Shanghai). Amp's orb connects to GitHub, rebases `feat/minimal-ui` and then
+  `feat/minimal-ui-config` onto upstream `main`, resolves conflicts itself, runs the fork checks, and pushes
+  `main` plus both branches atomically with `--force-with-lease`. It replies "Nothing new" when upstream has not
+  moved, and unsnoozes the thread when it needs a decision. Change or pause the schedule by talking to that thread.
 - [`.github/workflows/fork-minimal-build.yml`](../../.github/workflows/fork-minimal-build.yml): every push to
   `feat/minimal-ui-config` runs typecheck and the fork tests on a free `macos-15` runner, builds the side-by-side
   app, and publishes prerelease `minimal-auto-<commit12>` with a `.sha256`. It keeps the newest 5.
