@@ -5,7 +5,8 @@
 #            feat/minimal-ui-config makes GitHub Actions (fork-minimal-build.yml) build a release.
 #            On a rebase conflict, start an Amp orb to resolve it (once per upstream commit).
 #   install  Install the newest minimal-auto-* release into /Applications/Orca Minimal.app.
-#   run      sync, then install (what launchd runs every hour).
+#   run      sync (at most once a day), then install. launchd runs it daily at 09:00 and again
+#            at 10:00, so the release the 09:00 sync started (about 30 min to build) installs the same day.
 #   setup    Install the launchd job. uninstall removes it. status prints the current state.
 #
 # Settings (env or ~/.config/orca-minimal-updater.env): ORCA_REPO, AMP_RESOLVE=0 to never start Amp.
@@ -87,6 +88,10 @@ Report: new head SHAs, which commits were dropped, and how each conflict was res
 }
 
 do_sync() {
+  if [ "${1:-}" = "daily" ] && [ "$(state_get last-sync-day)" = "$(date +%F)" ]; then
+    log "sync: already synced today"
+    return
+  fi
   log "sync: fetching"
   # Functions run under `||` lose set -e, so every step that matters checks itself.
   # Explicit refspecs: this clone only tracks origin/main, so a bare branch name would leave
@@ -100,6 +105,7 @@ do_sync() {
   base="$(g rev-parse "origin/$BASE_BRANCH")"
   cfg="$(g rev-parse "origin/$CONFIG_BRANCH")"
 
+  state_set last-sync-day "$(date +%F)"
   if g merge-base --is-ancestor "$upstream" "$base"; then
     log "sync: $BASE_BRANCH already contains upstream ${upstream:0:9}"
     return
@@ -242,8 +248,12 @@ do_setup() {
 <dict>
   <key>Label</key><string>$LABEL</string>
   <key>ProgramArguments</key><array><string>$bin</string><string>run</string></array>
-  <key>StartInterval</key><integer>3600</integer>
-  <key>RunAtLoad</key><true/>
+  <key>StartCalendarInterval</key>
+  <array>
+    <dict><key>Hour</key><integer>9</integer><key>Minute</key><integer>0</integer></dict>
+    <dict><key>Hour</key><integer>10</integer><key>Minute</key><integer>0</integer></dict>
+  </array>
+  <key>RunAtLoad</key><false/>
   <key>StandardOutPath</key><string>$LOG</string>
   <key>StandardErrorPath</key><string>$LOG</string>
   <key>EnvironmentVariables</key>
@@ -259,7 +269,7 @@ do_setup() {
 PLISTEOF
   launchctl bootout "gui/$(id -u)/$LABEL" 2>/dev/null || true
   launchctl bootstrap "gui/$(id -u)" "$PLIST"
-  echo "Installed $LABEL (hourly). Log: $LOG"
+  echo "Installed $LABEL (daily 09:00 sync, 09:00 and 10:00 install check). Log: $LOG"
 }
 
 do_uninstall() {
@@ -283,7 +293,7 @@ case "${1:-run}" in
   install) acquire_lock; do_install ;;
   run)
     acquire_lock
-    do_sync || log "sync failed"
+    do_sync daily || log "sync failed"
     do_install || log "install failed"
     ;;
   setup) do_setup ;;

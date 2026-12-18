@@ -88,7 +88,7 @@ What the maintainer changed after merging #71041 (commit `b40ba65d3`), so do thi
 - [`.github/workflows/fork-minimal-build.yml`](../../.github/workflows/fork-minimal-build.yml): every push to
   `feat/minimal-ui-config` runs typecheck and the fork tests on a free GitHub `macos-15` runner, builds the
   side-by-side app, and publishes prerelease `minimal-auto-<commit12>` with a `.sha256`. It keeps the newest 5.
-- [`scripts/fork/orca-minimal-update.sh`](../../scripts/fork/orca-minimal-update.sh), run hourly by launchd
+- [`scripts/fork/orca-minimal-update.sh`](../../scripts/fork/orca-minimal-update.sh), run by launchd daily at 09:00 (sync and install) and 10:00 (install check)
   (`com.tokensflow.orca-minimal-updater`):
   - `sync`: if upstream `main` moved, rebases `feat/minimal-ui` and then `feat/minimal-ui-config` in a detached
     worktree under `~/Library/Application Support/orca-minimal-updater/`, and pushes `main` plus both branches
