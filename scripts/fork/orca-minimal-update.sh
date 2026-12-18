@@ -69,7 +69,9 @@ installed_commit() {
     sed -E 's/.*\.([0-9a-f]{12})$/\1/'
 }
 
-app_running() { pgrep -f "$APP/Contents/MacOS/" >/dev/null 2>&1; }
+# Only the main executable counts: Orca's terminal daemon (an "Orca Helper" under Frameworks/) keeps
+# running after the app quits so sessions survive restarts.
+app_running() { pgrep -f "^$APP/Contents/MacOS/Orca" >/dev/null 2>&1; }
 
 ask_to_restart() {
   local answer
