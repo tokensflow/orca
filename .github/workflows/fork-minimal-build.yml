@@ -47,7 +47,7 @@ jobs:
       - name: Typecheck and fork tests
         run: |
           pnpm run tc:web
-          pnpm exec vitest run src/renderer/src/minimal/
+          pnpm exec vitest run --config config/vitest.config.ts --maxWorkers=2 src/renderer/src/minimal/
 
       - name: Build app
         env:

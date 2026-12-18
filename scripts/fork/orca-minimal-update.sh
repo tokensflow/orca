@@ -89,8 +89,12 @@ Report: new head SHAs, which commits were dropped, and how each conflict was res
 do_sync() {
   log "sync: fetching"
   # Functions run under `||` lose set -e, so every step that matters checks itself.
-  g fetch -q upstream main || { log "sync: fetch upstream failed"; return 1; }
-  g fetch -q origin main "$BASE_BRANCH" "$CONFIG_BRANCH" || { log "sync: fetch origin failed"; return 1; }
+  # Explicit refspecs: this clone only tracks origin/main, so a bare branch name would leave
+  # origin/feat/* stale and the rebase would replay old upstream history.
+  g fetch -q upstream +refs/heads/main:refs/remotes/upstream/main || { log "sync: fetch upstream failed"; return 1; }
+  g fetch -q origin +refs/heads/main:refs/remotes/origin/main \
+    "+refs/heads/$BASE_BRANCH:refs/remotes/origin/$BASE_BRANCH" \
+    "+refs/heads/$CONFIG_BRANCH:refs/remotes/origin/$CONFIG_BRANCH" || { log "sync: fetch origin failed"; return 1; }
   local upstream base cfg
   upstream="$(g rev-parse upstream/main)"
   base="$(g rev-parse "origin/$BASE_BRANCH")"
@@ -138,7 +142,8 @@ do_sync() {
     notify "同步失败" "推送到 tokensflow/orca 失败，详见日志"
     return 1
   fi
-  g fetch -q origin "$BASE_BRANCH" "$CONFIG_BRANCH"
+  g fetch -q origin "+refs/heads/$BASE_BRANCH:refs/remotes/origin/$BASE_BRANCH" \
+    "+refs/heads/$CONFIG_BRANCH:refs/remotes/origin/$CONFIG_BRANCH" || true
   notify "已同步上游 ${upstream:0:9}" "云端正在编译新版本，完成后会自动安装"
 }
 
